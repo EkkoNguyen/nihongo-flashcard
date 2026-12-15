@@ -1,0 +1,559 @@
+.progress-page {
+  display: grid;
+  gap: 20px;
+}
+.stats-main {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+.guest-stats-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 0.32fr);
+  gap: 18px;
+  align-items: start;
+}
+.guest-stats-prompt {
+  padding: 20px;
+  display: grid;
+  gap: 12px;
+}
+.guest-stats-prompt img {
+  width: 100%;
+  max-height: 210px;
+}
+.guest-stats-prompt h2,
+.guest-stats-prompt p {
+  margin: 0;
+}
+.stats-main > .progress-layout {
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+}
+.guest-stats-layout .progress-metrics > div {
+  padding: 16px 12px;
+  gap: 10px;
+}
+.guest-stats-layout .progress-metrics strong {
+  font-size: 22px;
+}
+.guest-stats-prompt h2 {
+  font-size: 21px;
+}
+.guest-stats-prompt p {
+  line-height: 1.55;
+  color: #405579;
+}
+@media (max-width: 1100px) {
+  .guest-stats-layout {
+    grid-template-columns: 1fr;
+  }
+}
+.study-reminder {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 18px;
+  margin-bottom: 18px;
+  background: #e6f4ff;
+  border: 1px solid #9bbef2;
+  border-radius: 12px;
+  color: #1249b8;
+}
+.study-reminder button {
+  margin-left: auto;
+}
+.study-settings .reminder-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.progress-layout {
+  display: grid;
+  grid-template-columns: minmax(240px, 1fr) minmax(320px, 1.5fr);
+  gap: 18px;
+}
+.schedule-layout {
+  grid-template-columns: minmax(250px, 1fr) minmax(280px, 1.1fr) minmax(
+      260px,
+      1fr
+    );
+}
+.calendar-navigation {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  text-align: center;
+  margin-bottom: 18px;
+}
+.calendar-grid strong {
+  font-size: 12px;
+  padding: 8px 0;
+  background: #eaf2ff;
+  border-radius: 6px;
+}
+.calendar-grid button {
+  min-height: 42px;
+  border: 1px solid #c6d8f5;
+  background: white;
+  border-radius: 8px;
+  color: #14233d;
+  cursor: pointer;
+  position: relative;
+}
+.calendar-grid button.selected {
+  color: white;
+  background: #1558d6;
+}
+.calendar-grid button i {
+  display: block;
+  width: 6px;
+  height: 6px;
+  margin: 3px auto 0;
+  border-radius: 50%;
+  background: #12afa2;
+}
+.calendar-grid button i.busy-day,
+.calendar-legend i.busy-day {
+  background: #ffc83d;
+}
+.calendar-outside {
+  display: grid;
+  place-items: center;
+  min-height: 48px;
+  border: 1px solid #dce8f8;
+  border-radius: 8px;
+  background: #f4f8fe;
+  color: #8999b0;
+  font-weight: 700;
+}
+.study-settings {
+  display: grid;
+  align-content: start;
+  gap: 15px;
+}
+.study-settings label {
+  display: grid;
+  gap: 6px;
+  font-weight: 700;
+}
+.study-settings input[type="number"],
+.study-settings input[type="text"] {
+  width: 100%;
+  border: 1px solid #9bbef2;
+  border-radius: 8px;
+  background: white;
+  color: #14233d;
+  padding: 10px 12px;
+  min-height: 44px;
+}
+.study-settings fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.study-settings legend {
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+.study-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.study-days label {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.study-deck-setting {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  margin: 8px 0;
+  border: 1px solid #c6d8f5;
+  border-radius: 10px;
+}
+.study-deck-preferences {
+  border: 1px solid #d6e4f8;
+  border-radius: 10px;
+  padding: 12px;
+  background: #f8fbff;
+}
+.study-deck-preferences summary {
+  color: #1249b8;
+  cursor: pointer;
+  font-weight: 700;
+}
+.study-timezone-hint {
+  margin: -8px 0 0;
+  font-size: 13px;
+}
+.study-deck-setting label:first-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.study-deck-setting select {
+  min-height: 40px;
+  border: 1px solid #9bbef2;
+  border-radius: 8px;
+  padding: 6px;
+  background: white;
+}
+.progress-panel {
+  padding: 24px;
+}
+.progress-panel h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 20px;
+  margin: 0 0 18px;
+}
+.progress-date {
+  display: grid;
+  gap: 10px;
+  font-weight: 700;
+}
+.progress-date input {
+  width: 100%;
+}
+.progress-banner {
+  border-radius: 14px;
+  padding: 20px;
+  color: white;
+  background: #1249b8;
+  display: grid;
+  gap: 6px;
+  margin-bottom: 22px;
+}
+.progress-banner span {
+  font-size: 28px;
+  font-weight: 800;
+}
+.progress-banner progress {
+  width: 100%;
+  height: 10px;
+  accent-color: #ffc83d;
+}
+.progress-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 1px solid #c6d8f5;
+  border-radius: 12px;
+  padding: 12px;
+  margin: 10px 0;
+}
+.progress-row small {
+  display: block;
+  color: #405073;
+}
+.progress-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+.progress-metrics > div {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 22px;
+}
+.progress-metrics svg {
+  color: #1558d6;
+  flex-shrink: 0;
+}
+.progress-metrics strong {
+  display: block;
+  font-size: 26px;
+}
+.progress-chart {
+  height: 210px;
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+}
+.progress-chart-column {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+}
+.progress-chart-track {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  background: #f2f7ff;
+  border-radius: 5px;
+}
+.progress-chart-track div {
+  width: 100%;
+  background: #ffc83d;
+  border-radius: 5px 5px 0 0;
+}
+.stats-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: end;
+}
+.stats-controls label {
+  display: grid;
+  gap: 5px;
+  font-weight: 700;
+}
+.stats-controls select,
+.stats-controls input {
+  border: 1px solid #9bbef2;
+  border-radius: 8px;
+  padding: 9px;
+  min-height: 44px;
+  background: white;
+  color: #14233d;
+}
+.stats-breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  align-items: center;
+}
+.stats-donut {
+  width: 170px;
+  height: 170px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.stats-donut > span {
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  background: white;
+  display: grid;
+  align-content: center;
+  text-align: center;
+  font-size: 25px;
+  font-weight: 800;
+}
+.stats-donut small,
+.stats-legend small {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+}
+.stats-legend {
+  display: flex;
+  gap: 8px;
+  align-items: start;
+  margin: 8px 0;
+}
+.stats-legend i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  margin-top: 5px;
+}
+@media (max-width: 800px) {
+  .schedule-layout {
+    grid-template-columns: 1fr;
+  }
+  .progress-layout {
+    grid-template-columns: 1fr;
+  }
+  .stats-main > .progress-layout {
+    grid-template-columns: 1fr;
+  }
+  .progress-metrics {
+    grid-template-columns: 1fr;
+  }
+}
+
+.schedule-layout {
+  align-items: start;
+}
+.calendar-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.calendar-heading h2 {
+  margin: 0;
+  font-weight: 800;
+}
+.calendar-heading .calendar-navigation {
+  margin: 0;
+}
+.calendar-navigation button {
+  min-width: 38px;
+  min-height: 38px;
+  padding: 4px 10px;
+}
+.calendar-grid button {
+  min-height: 48px;
+  font-weight: 700;
+}
+.calendar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px;
+  margin: 4px 0 18px;
+  border: 1px solid #d6e4f8;
+  border-radius: 10px;
+  background: #f4f9ff;
+  color: #304664;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.calendar-legend strong {
+  width: 100%;
+  color: #14233d;
+}
+.calendar-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.calendar-legend i {
+  width: 9px;
+  height: 9px;
+  background: #00ad93;
+  border-radius: 50%;
+}
+.calendar-legend i.empty-day {
+  background: transparent;
+  border: 1px solid #9ab9e5;
+}
+.study-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.study-days label {
+  position: relative;
+  display: block;
+}
+.study-days input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.study-days span {
+  min-height: 42px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #a7c6f3;
+  border-radius: 8px;
+  background: #f5f9ff;
+  color: #14233d;
+  font-size: 12px;
+  cursor: pointer;
+}
+.study-days input:checked + span {
+  background: #00a98f;
+  border-color: #00a98f;
+  color: white;
+}
+.study-days input:focus-visible + span {
+  outline: 3px solid #ffc83d;
+  outline-offset: 2px;
+}
+.study-settings input[type="time"] {
+  border: 1px solid #9bbef2;
+  border-radius: 8px;
+  padding: 10px 12px;
+  min-height: 44px;
+  background: white;
+}
+.progress-banner progress {
+  border: 0;
+  border-radius: 9px;
+  overflow: hidden;
+  background: #c5ddff;
+}
+.progress-banner progress::-webkit-progress-bar {
+  background: #c5ddff;
+}
+.progress-banner progress::-webkit-progress-value {
+  background: #ffc83d;
+}
+@media (max-width: 1100px) and (min-width: 801px) {
+  .schedule-layout {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .study-settings-container {
+    grid-column: 1 / -1;
+  }
+}
+
+.study-settings-container {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.study-settings-container:disabled {
+  opacity: 0.8;
+}
+.guest-progress-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 16px 20px;
+  background: #eaf4ff;
+}
+.guest-progress-notice p {
+  margin: 4px 0 0;
+}
+.guest-progress > h1 {
+  margin-bottom: 18px;
+  color: #14233d;
+  font-size: clamp(30px, 3vw, 40px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+@media (max-width: 1400px) {
+  .calendar-heading h2 {
+    font-size: 17px;
+    white-space: nowrap;
+  }
+  .calendar-heading h2 svg {
+    width: 20px;
+    flex-shrink: 0;
+  }
+}
+
+.stats-comparison {
+  display: inline-block;
+  margin-top: 7px;
+  padding: 4px 7px;
+  border-radius: 7px;
+  color: #09644f;
+  background: #dcf8ed;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+}

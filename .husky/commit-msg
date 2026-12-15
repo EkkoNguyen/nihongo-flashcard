@@ -1,1 +1,1 @@
-pnpm exec commitlint --edit "$1"
+python scripts/verify.py commit-msg "$1"
