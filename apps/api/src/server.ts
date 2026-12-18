@@ -1,14 +1,14 @@
 import { createApp } from "./app.js";
 import { config } from "./config.js";
 import { connectMongo } from "./db/mongo.js";
-import { createAuth } from "./auth.js";
+import { createAuth } from "./modules/identity/presentation/auth.js";
 import { createMediaStore } from "./media.js";
-import { runReminderJob } from "./reminderJob.js";
+import { runReminderJob } from "./modules/planning/application/reminderJob.js";
 import { resolveEmailConfig } from "./emailDelivery.js";
 import {
   createReminderSender,
   startReminderScheduler,
-} from "./reminderScheduler.js";
+} from "./modules/planning/application/reminderScheduler.js";
 
 const mongo = config.MONGODB_URI ? await connectMongo() : undefined;
 let auth: ReturnType<typeof createAuth> | undefined;

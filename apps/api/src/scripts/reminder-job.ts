@@ -1,7 +1,7 @@
 import { config } from "../config.js";
 import { connectMongo } from "../db/mongo.js";
-import { runReminderJob } from "../reminderJob.js";
-import { createReminderSender } from "../reminderScheduler.js";
+import { runReminderJob } from "../modules/planning/application/reminderJob.js";
+import { createReminderSender } from "../modules/planning/application/reminderScheduler.js";
 import { resolveEmailConfig } from "../emailDelivery.js";
 
 const emailConfig = resolveEmailConfig(config);

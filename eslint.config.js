@@ -24,4 +24,32 @@ export default tseslint.config(
     files: ["**/*.{ts,tsx}"],
     languageOptions: { globals: { ...globals.browser, ...globals.node } },
   },
+  {
+    files: [
+      "apps/api/src/modules/*/domain/**/*.ts",
+      "apps/api/src/modules/review/application/**/*.ts",
+    ],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: [
+                "fastify",
+                "fastify/*",
+                "@fastify/*",
+                "mongodb",
+                "mongodb/*",
+                "**/presentation/**",
+                "**/infrastructure/**",
+              ],
+              message:
+                "Keep HTTP and database adapters outside domain and review use cases.",
+            },
+          ],
+        },
+      ],
+    },
+  },
 );

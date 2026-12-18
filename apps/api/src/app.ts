@@ -1,14 +1,25 @@
+import { registerQueueRoutes } from "./modules/review/presentation/queues.js";
+import { registerSettingsRoutes } from "./modules/planning/presentation/settings.js";
 import cors from "@fastify/cors";
 import Fastify, { type FastifyInstance } from "fastify";
 import { apiHealthSchema } from "@nihongo/shared";
 import { config } from "./config.js";
-import { registerAuthRoutes, type Auth } from "./auth.js";
-import { registerDeckRoutes } from "./decks.js";
+import {
+  registerAuthRoutes,
+  type Auth,
+} from "./modules/identity/presentation/auth.js";
+import { requireSession } from "./modules/identity/presentation/requireSession.js";
+import { registerSharingRoutes } from "./modules/community/presentation/sharing.js";
+import { registerPublicDecksRoutes } from "./modules/community/presentation/publicDecks.js";
+import { registerCardsRoutes } from "./modules/decks/presentation/cards.js";
+import { registerImportRoutes } from "./modules/decks/presentation/import.js";
+import { registerMediaRoutes } from "./modules/decks/presentation/media.js";
+import { registerDecksRoutes } from "./modules/decks/presentation/decks.js";
 import type { Db } from "mongodb";
 import multipart from "@fastify/multipart";
 import type { MediaStore } from "./media.js";
-import { registerReviewRoutes } from "./reviews.js";
-import { registerStudySessions } from "./studySessions.js";
+import { registerReviewRoutes } from "./modules/review/presentation/reviews.js";
+import { registerStudySessions } from "./modules/study/presentation/studySessions.js";
 import { resolveEmailConfig } from "./emailDelivery.js";
 
 export type AppOptions = {
@@ -55,9 +66,20 @@ export const createApp = async (
     available: Boolean(resolveEmailConfig(config)),
   }));
   if (options.auth && options.db) {
-    registerDeckRoutes(app, options.db, options.auth, options.mediaStore);
-    registerReviewRoutes(app, options.db, options.auth);
-    registerStudySessions(app, options.db, options.auth);
+    const { auth, db, mediaStore } = options;
+    registerPublicDecksRoutes(app, db);
+    app.register(async (routes) => {
+      requireSession(routes, auth);
+      registerSharingRoutes(routes, db);
+      registerDecksRoutes(routes, db, mediaStore);
+      registerCardsRoutes(routes, db, mediaStore);
+      registerImportRoutes(routes, db);
+      registerMediaRoutes(routes, db, mediaStore);
+      registerReviewRoutes(routes, db);
+      registerQueueRoutes(routes, db);
+      registerSettingsRoutes(routes, db);
+      registerStudySessions(routes, db);
+    });
   }
 
   app.get(
