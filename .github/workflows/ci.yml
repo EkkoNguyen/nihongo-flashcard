@@ -13,6 +13,7 @@ jobs:
     timeout-minutes: 15
     env:
       HUSKY: "0"
+      MVP_TEST_MONGODB_URI: mongodb://127.0.0.1:27017
     services:
       mongodb:
         image: mongo:8.0
@@ -25,6 +26,9 @@ jobs:
           --health-retries 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: pnpm/action-setup@v4
         with:
           version: 12.23.0
@@ -32,15 +36,23 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
-      - run: pnpm lint
-      - run: pnpm test
-      - name: Verify MongoDB schema setup
-        run: pnpm db:verify
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Verify source, conventions, database and UI
         env:
-          NODE_ENV: test
-          MONGODB_URI: mongodb://127.0.0.1:27017/kotoba_loop_test
-          MONGODB_DATABASE: kotoba_loop_test
-      - run: pnpm build
-      - run: pnpm format:check
+          VERIFY_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          VERIFY_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          base=$(git merge-base "$VERIFY_BASE" "$VERIFY_HEAD")
+          python scripts/verify.py all --base "$base" --head "$VERIFY_HEAD"
+      - name: Upload verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verification
+          path: test-results/verification/
+          if-no-files-found: ignore
+          retention-days: 7

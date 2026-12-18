@@ -17,6 +17,7 @@ const collectionDefinitions: CollectionDefinition[] = [
           ownerId: { bsonType: "string" },
           title: { bsonType: "string", minLength: 1, maxLength: 120 },
           visibility: { enum: ["private", "public"] },
+          showAuthor: { bsonType: "bool" },
           tags: { bsonType: "array", items: { bsonType: "string" } },
           jlptLevel: { bsonType: ["string", "null"], pattern: "^N[1-5]$" },
           createdAt: { bsonType: "date" },
@@ -98,6 +99,42 @@ const collectionDefinitions: CollectionDefinition[] = [
     ],
   },
   {
+    name: "reviewArchives",
+    validator: {
+      $jsonSchema: {
+        bsonType: "object",
+        required: [
+          "stateId",
+          "userId",
+          "deckId",
+          "cardId",
+          "direction",
+          "events",
+          "createdAt",
+        ],
+        properties: {
+          stateId: { bsonType: "string" },
+          userId: { bsonType: "string" },
+          deckId: { bsonType: "string" },
+          cardId: { bsonType: "string" },
+          direction: { bsonType: "string" },
+          events: { bsonType: "array" },
+          createdAt: { bsonType: "date" },
+        },
+      },
+    },
+    indexes: [
+      {
+        key: { stateId: 1, "events.id": 1 },
+        name: "review_archives_state_event",
+      },
+      {
+        key: { userId: 1, deckId: 1, direction: 1 },
+        name: "review_archives_user_deck",
+      },
+    ],
+  },
+  {
     name: "reviewLogs",
     validator: {
       $jsonSchema: {
@@ -147,6 +184,86 @@ const collectionDefinitions: CollectionDefinition[] = [
       {
         key: { userId: 1, status: 1, createdAt: -1 },
         name: "study_sessions_user_status",
+      },
+    ],
+  },
+  {
+    name: "deckReports",
+    validator: {
+      $jsonSchema: {
+        bsonType: "object",
+        required: [
+          "reporterId",
+          "deckId",
+          "category",
+          "details",
+          "status",
+          "createdAt",
+        ],
+        properties: {
+          reporterId: { bsonType: "string" },
+          deckId: { bsonType: "string" },
+          category: { enum: ["spam", "harmful", "copyright", "other"] },
+          details: { bsonType: "string", maxLength: 500 },
+          status: { enum: ["open", "dismissed", "unpublished"] },
+          createdAt: { bsonType: "date" },
+        },
+      },
+    },
+    indexes: [
+      { key: { status: 1, createdAt: 1 }, name: "deck_reports_status_created" },
+    ],
+  },
+  {
+    name: "passwordResetLocks",
+    validator: {
+      $jsonSchema: {
+        bsonType: "object",
+        required: ["owner", "expiresAt"],
+        properties: {
+          owner: { bsonType: "string" },
+          expiresAt: { bsonType: "date" },
+        },
+      },
+    },
+    indexes: [
+      {
+        key: { expiresAt: 1 },
+        name: "password_reset_locks_expiry",
+        expireAfterSeconds: 0,
+      },
+    ],
+  },
+  {
+    name: "reminderJobs",
+    validator: {
+      $jsonSchema: {
+        bsonType: "object",
+        required: [
+          "status",
+          "token",
+          "leaseUntil",
+          "updatedAt",
+          "recipientHash",
+          "due",
+          "firstAttemptAt",
+        ],
+        properties: {
+          status: { enum: ["sending", "sent", "failed", "expired"] },
+          token: { bsonType: "string" },
+          leaseUntil: { bsonType: "date" },
+          updatedAt: { bsonType: "date" },
+          recipientHash: { bsonType: "string" },
+          due: { bsonType: ["int", "long", "double"], minimum: 1 },
+          firstAttemptAt: { bsonType: "date" },
+        },
+      },
+    },
+    indexes: [
+      {
+        key: { updatedAt: 1 },
+        name: "reminder_jobs_expiry",
+        expireAfterSeconds: 604800,
       },
     ],
   },

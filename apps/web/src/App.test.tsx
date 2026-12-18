@@ -10,8 +10,6 @@ describe("app shell", () => {
         <App />
       </QueryClientProvider>,
     );
-    expect(html).toContain("Kotoba Loop");
-    expect(html).toContain("Tạo bộ thẻ đầu tiên");
-    expect(html).toContain("Bộ thẻ của tôi");
+    expect(html).toContain("Đang tải");
   });
 });

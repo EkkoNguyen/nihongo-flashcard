@@ -7,9 +7,13 @@ const expectedCollections = [
   "decks",
   "cards",
   "reviewStates",
+  "reviewArchives",
   "reviewLogs",
   "studySessions",
+  "reminderJobs",
+  "passwordResetLocks",
   "deckCopies",
+  "deckReports",
 ];
 
 if (

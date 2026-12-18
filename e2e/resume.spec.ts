@@ -1,0 +1,127 @@
+import { randomUUID } from "node:crypto";
+import { expect, test } from "@playwright/test";
+import { captureUi } from "./ui-capture.js";
+
+test("resume the same session on another device without replaying reviewed cards", async ({
+  browser,
+}, testInfo) => {
+  const device = {
+    viewport: testInfo.project.use.viewport,
+    isMobile: testInfo.project.use.isMobile,
+    hasTouch: testInfo.project.use.hasTouch,
+  };
+  const first = await browser.newContext({
+    baseURL: "http://127.0.0.1:15173",
+    ...device,
+  });
+  const second = await browser.newContext({
+    baseURL: "http://127.0.0.1:15173",
+    ...device,
+  });
+  try {
+    const a = await first.newPage();
+    const b = await second.newPage();
+    const email = `resume-${randomUUID()}@example.test`;
+    await a.goto("/");
+    await a
+      .getByRole("button", { name: "Đăng nhập", exact: true })
+      .first()
+      .click();
+    await a.getByRole("button", { name: "Đăng ký", exact: true }).click();
+    await a.getByLabel("Tên của bạn").fill("Người học");
+    await a.getByLabel("Email").fill(email);
+    await a.getByLabel("Mật khẩu", { exact: true }).fill("test-password-123");
+    await a.getByLabel("Xác nhận mật khẩu").fill("test-password-123");
+    await a.getByRole("button", { name: "Tạo tài khoản" }).click();
+    await a.getByRole("button", { name: "Tạo bộ thẻ" }).first().click();
+    await a.getByLabel("Tên bộ thẻ").fill("Ôn hai thiết bị");
+    await a.getByRole("button", { name: "Lưu bộ thẻ" }).click();
+    await a.getByRole("button", { name: "Mở bộ thẻ" }).click();
+    for (const [word, meaning] of [
+      ["水", "nước"],
+      ["猫", "mèo"],
+    ]) {
+      await a.getByRole("button", { name: "Thêm thẻ" }).first().click();
+      await a.getByLabel("Từ tiếng Nhật").fill(word);
+      await a.getByLabel("Nghĩa", { exact: true }).fill(meaning);
+      await a.getByRole("button", { name: "Lưu thẻ" }).click();
+      await expect(a.getByRole("dialog")).toBeHidden();
+    }
+    await a
+      .getByRole("navigation", { name: "Điều hướng chính" })
+      .getByRole("button", { name: "Bộ thẻ của tôi" })
+      .click();
+    await a.getByLabel("Nhớ nghĩa", { exact: true }).check();
+    await a.getByLabel("Nhớ nghĩa", { exact: true }).evaluate((input) => {
+      input.scrollIntoView({ block: "center" });
+    });
+    await captureUi(a, testInfo, "owned-deck-modes");
+    await a.getByRole("button", { name: "Học ngay", exact: true }).click();
+    await expect(a.getByText("水", { exact: true })).toBeVisible();
+    await a.getByRole("button", { name: "Thoát", exact: true }).click();
+    await b.goto("/");
+    await b
+      .getByRole("button", { name: "Đăng nhập", exact: true })
+      .first()
+      .click();
+    await b.getByLabel("Email").fill(email);
+    await b.getByLabel("Mật khẩu", { exact: true }).fill("test-password-123");
+    await b.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+    await b.getByLabel("Nhớ từ", { exact: true }).check();
+    await b.getByRole("button", { name: "Học ngay", exact: true }).click();
+    const resume = b.getByRole("button", { name: "Tiếp tục phiên học" });
+    await expect(resume).toBeEnabled();
+    await resume.evaluate((button) =>
+      button.scrollIntoView({ block: "center" }),
+    );
+    await expect(resume).toBeInViewport({ ratio: 1 });
+    await captureUi(b, testInfo, "resume-notice");
+    b.once("dialog", (dialog) => dialog.dismiss());
+    await b.getByRole("button", { name: /Nhớ từ/ }).click();
+    await expect(
+      b.getByRole("button", { name: "Tiếp tục phiên học" }),
+    ).toBeVisible();
+    await b.getByRole("button", { name: "Tiếp tục phiên học" }).click();
+    await expect(b.getByText("水", { exact: true })).toBeVisible();
+    await b.getByRole("button", { name: "Hiện đáp án" }).click();
+    await b.getByRole("button", { name: "Tốt", exact: true }).click();
+    await expect(b.getByText("猫", { exact: true })).toBeVisible();
+    await b.getByRole("button", { name: "Chọn chế độ khác" }).click();
+    b.once("dialog", (dialog) => dialog.dismiss());
+    await b.getByRole("button", { name: /Nhớ từ/ }).click();
+    await b.getByRole("button", { name: "Tiếp tục phiên học" }).click();
+    await expect(b.getByText("猫", { exact: true })).toBeVisible();
+    let releaseSession!: () => void;
+    let sessionRequested!: () => void;
+    const waiting = new Promise<void>((resolve) => {
+      sessionRequested = resolve;
+    });
+    const release = new Promise<void>((resolve) => {
+      releaseSession = resolve;
+    });
+    await a.route(
+      "**/api/decks/*/session",
+      async (route) => {
+        sessionRequested();
+        await release;
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    await a.getByRole("button", { name: "Ôn tập" }).click();
+    await waiting;
+    await expect(
+      a.getByRole("button", { name: "Tiếp tục phiên học" }),
+    ).toBeDisabled();
+    releaseSession();
+    await a.getByRole("button", { name: "Tiếp tục phiên học" }).click();
+    await expect(a.getByText("猫", { exact: true })).toBeVisible();
+    await expect(a.getByText("水", { exact: true })).toBeHidden();
+    await a.getByRole("button", { name: "Hiện đáp án" }).click();
+    await a.getByRole("button", { name: "Tốt", exact: true }).click();
+    await expect(a.getByRole("heading", { name: "Hoàn thành!" })).toBeVisible();
+  } finally {
+    await first.close();
+    await second.close();
+  }
+});

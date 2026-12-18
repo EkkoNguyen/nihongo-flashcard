@@ -1,0 +1,47 @@
+{
+  "projects": ["desktop", "mobile"],
+  "specs": {
+    "e2e/screenshots.spec.ts": [
+      "guest-home-viewport",
+      "guest-discover-viewport",
+      "guest-schedule-viewport",
+      "guest-stats-viewport",
+      "mode-picker-viewport",
+      "study-meaning-viewport",
+      "study-word-viewport",
+      "study-typing-viewport",
+      "study-multiple-viewport",
+      "login-viewport",
+      "register-viewport",
+      "password-recovery-viewport",
+      "account-menu-viewport",
+      "signed-home-viewport",
+      "signed-discover-viewport",
+      "decks-viewport",
+      "schedule-viewport",
+      "statistics-viewport",
+      "profile-viewport",
+      "profile-security-actions",
+      "security-viewport",
+      "security-session-actions"
+    ],
+    "e2e/card-modes.spec.ts": [
+      "card-editor",
+      "card-editor-bottom",
+      "study-kanji-viewport",
+      "study-grammar"
+    ],
+    "e2e/community.spec.ts": ["community-deck", "unified-discovery"],
+    "e2e/discovery-study.spec.ts": ["study-copy-dialog"],
+    "e2e/guest.spec.ts": ["study-listening"],
+    "e2e/import.spec.ts": ["import-preview", "import-error"],
+    "e2e/mvp.spec.ts": ["study-revealed"],
+    "e2e/recovery.spec.ts": [
+      "recovery-check-email",
+      "recovery-reset",
+      "recovery-success",
+      "recovery-invalid"
+    ],
+    "e2e/resume.spec.ts": ["owned-deck-modes", "resume-notice"]
+  }
+}
