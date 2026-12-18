@@ -99,22 +99,26 @@ test("resume the same session on another device without replaying reviewed cards
     const release = new Promise<void>((resolve) => {
       releaseSession = resolve;
     });
-    await a.route(
-      "**/api/decks/*/session",
-      async (route) => {
+    // Strict Mode can run the loading effect twice. Hold every session read
+    // until we have checked that the stale browser backup cannot be resumed.
+    const sessionPath = "**/api/decks/*/session";
+    await a.route(sessionPath, async (route) => {
+      if (route.request().method() === "GET") {
         sessionRequested();
         await release;
-        await route.continue();
-      },
-      { times: 1 },
-    );
-    await a.getByRole("button", { name: "Ôn tập" }).click();
-    await waiting;
-    await expect(
-      a.getByRole("button", { name: "Tiếp tục phiên học" }),
-    ).toBeDisabled();
-    releaseSession();
-    await a.getByRole("button", { name: "Tiếp tục phiên học" }).click();
+      }
+      await route.continue();
+    });
+    const resumeOnFirst = a.getByRole("button", { name: "Tiếp tục phiên học" });
+    try {
+      await a.getByRole("button", { name: "Ôn tập" }).click();
+      await waiting;
+      await expect(resumeOnFirst).toBeDisabled();
+    } finally {
+      releaseSession();
+    }
+    await expect(resumeOnFirst).toBeEnabled();
+    await resumeOnFirst.click();
     await expect(a.getByText("猫", { exact: true })).toBeVisible();
     await expect(a.getByText("水", { exact: true })).toBeHidden();
     await a.getByRole("button", { name: "Hiện đáp án" }).click();

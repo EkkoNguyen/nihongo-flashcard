@@ -1,3 +1,4 @@
+export * from "./study.js";
 export * from "./base-decks.js";
 export * from "./localizedBaseDecks.js";
 
