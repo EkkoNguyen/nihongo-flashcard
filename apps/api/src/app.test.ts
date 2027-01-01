@@ -9,6 +9,51 @@ describe("health route", () => {
     await app?.close();
   });
 
+  it("keeps the hosted origin private and removes the gateway credential", async () => {
+    const secret = "z".repeat(48);
+    app = await createApp({ logger: false, originSecret: secret });
+    app.get("/api/public-decks", async () => []);
+    app.post("/api/private", async (req) => ({
+      leaked: "x-oboe-origin" in req.headers,
+    }));
+    expect((await app.inject("/health")).statusCode).toBe(200);
+    expect((await app.inject("/api/public-decks")).statusCode).toBe(200);
+    for (const value of ["", "w".repeat(48), "á".repeat(48)]) {
+      expect(
+        (
+          await app.inject({
+            method: "POST",
+            url: "/api/private",
+            headers: { "x-oboe-origin": value },
+          })
+        ).statusCode,
+      ).toBe(403);
+    }
+    const accepted = await app.inject({
+      method: "POST",
+      url: "/api/private",
+      headers: { "x-oboe-origin": secret },
+    });
+    expect(accepted.json()).toEqual({ leaked: false });
+    expect(accepted.headers["cache-control"]).toBe("private, no-store");
+  });
+
+  it("keeps liveness independent when the database is absent", async () => {
+    app = await createApp({ logger: false });
+    const ready = await app.inject("/ready");
+    expect(ready.statusCode).toBe(503);
+    expect(ready.json()).toEqual({ status: "unavailable" });
+    expect(ready.headers["cache-control"]).toBe("no-store");
+    expect((await app.inject("/health")).statusCode).toBe(200);
+    for (const path of [
+      "/api/decks",
+      "/api/auth/get-session",
+      "/api/public-decks",
+    ]) {
+      expect((await app.inject(path)).statusCode).toBe(404);
+    }
+  });
+
   it("returns service status and a timestamp", async () => {
     app = await createApp({
       logger: false,

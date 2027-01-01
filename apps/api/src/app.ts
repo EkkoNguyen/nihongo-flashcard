@@ -1,4 +1,5 @@
 import { registerQueueRoutes } from "./modules/review/presentation/queues.js";
+import { timingSafeEqual } from "node:crypto";
 import { registerSettingsRoutes } from "./modules/planning/presentation/settings.js";
 import cors from "@fastify/cors";
 import Fastify, { type FastifyInstance } from "fastify";
@@ -24,6 +25,7 @@ import { resolveEmailConfig } from "./emailDelivery.js";
 
 export type AppOptions = {
   logger?: boolean;
+  originSecret?: string;
   webOrigin?: string;
   auth?: Auth;
   db?: Db;
@@ -35,10 +37,15 @@ export const createApp = async (
 ): Promise<FastifyInstance> => {
   const app = Fastify({
     logger: options.logger ?? config.NODE_ENV !== "test",
+    // Authentication URLs can contain single-use tokens.
+    logController: new Fastify.LogController({
+      disableRequestLogging: config.NODE_ENV === "production",
+    }),
     bodyLimit: 1_048_576,
   });
 
   const allowedWebOrigin = options.webOrigin ?? config.WEB_ORIGIN;
+  const originSecret = options.originSecret ?? config.OBOE_ORIGIN_SECRET;
   await app.register(cors, {
     origin: (origin, callback) => {
       callback(null, origin === allowedWebOrigin ? origin : false);
@@ -51,6 +58,25 @@ export const createApp = async (
   });
 
   app.addHook("onRequest", async (request, reply) => {
+    if (originSecret) {
+      const path = request.routeOptions.url;
+      const publicRead =
+        ["GET", "HEAD"].includes(request.method) &&
+        (path === "/health" ||
+          path === "/ready" ||
+          path === "/api/public-decks");
+      const proof = request.headers["x-oboe-origin"];
+      delete request.headers["x-oboe-origin"];
+      if (!publicRead && request.method !== "OPTIONS") {
+        if (
+          typeof proof !== "string" ||
+          Buffer.byteLength(proof) !== Buffer.byteLength(originSecret) ||
+          !timingSafeEqual(Buffer.from(proof), Buffer.from(originSecret))
+        )
+          return reply.code(403).send({ error: "FORBIDDEN" });
+        reply.header("cache-control", "private, no-store");
+      }
+    }
     const origin = request.headers.origin;
     if (
       origin &&
@@ -94,8 +120,23 @@ export const createApp = async (
     }),
   );
 
+  app.get("/ready", async (_request, reply) => {
+    reply.header("cache-control", "no-store");
+    if (options.auth && options.db) {
+      try {
+        await options.db.command({ ping: 1 }, { timeoutMS: 2_000 });
+        return { status: "ready" };
+      } catch {
+        // Database errors can include private cluster details.
+      }
+    }
+    return reply.code(503).send({ status: "unavailable" });
+  });
+
   app.setErrorHandler((error, request, reply) => {
-    request.log.error({ err: error }, "Request failed");
+    if (config.NODE_ENV === "production")
+      request.log.error({ route: request.routeOptions.url }, "Request failed");
+    else request.log.error({ err: error }, "Request failed");
     const candidateStatus =
       typeof error === "object" && error !== null && "statusCode" in error
         ? error.statusCode
