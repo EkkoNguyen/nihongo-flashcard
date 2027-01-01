@@ -1,3 +1,4 @@
+import tseslint from "typescript-eslint";
 import { ESLint } from "eslint";
 import assert from "node:assert/strict";
 
@@ -29,7 +30,11 @@ const rules = [
   })),
 ];
 
-const lint = new ESLint();
+// These synthetic paths have no TypeScript program. Check the import
+// restrictions independently, then exercise typed rules on a real project file.
+const lint = new ESLint({
+  overrideConfig: tseslint.configs.disableTypeChecked,
+});
 let checked = 0;
 for (const { path, forbidden, allowed } of rules) {
   for (const dependency of [...forbidden, ...allowed]) {
@@ -48,3 +53,11 @@ for (const { path, forbidden, allowed } of rules) {
   }
 }
 console.log(`${checked} import boundary checks passed.`);
+const [typed] = await new ESLint().lintText("Promise.resolve(1);", {
+  filePath: "e2e/journey.spec.ts",
+});
+assert.deepEqual(
+  typed.messages.map((m) => m.ruleId),
+  ["@typescript-eslint/no-floating-promises"],
+);
+console.log("Unobserved promise detection passed.");
