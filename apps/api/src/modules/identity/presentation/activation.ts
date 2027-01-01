@@ -1,3 +1,4 @@
+import { DeliveryFailure } from "../../../emailDelivery.js";
 import { createHmac, randomBytes, randomInt } from "node:crypto";
 import { fromNodeHeaders } from "better-auth/node";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
@@ -160,11 +161,36 @@ export function registerActivation(app: FastifyInstance, auth: Auth, db: Db) {
     if (!sample) {
       try {
         await auth.activationMail!({ email, code, url });
-      } catch {
+      } catch (error) {
+        const retryAt = new Date(Date.now() + minute);
+        app.log.warn(
+          {
+            requestId: reply.request.id,
+            operation: prior ? "resend" : "signup",
+            ...(error instanceof DeliveryFailure
+              ? {
+                  provider: error.provider,
+                  status: error.status,
+                  reason: error.reason,
+                }
+              : { reason: "transport" }),
+          },
+          "Activation mail unavailable",
+        );
         if (current)
-          await pending.replaceOne({ id, state: "pending" }, current);
-        else await pending.deleteOne({ id, state: "pending" });
-        return reply.code(503).send({ error: "MAIL_UNAVAILABLE" });
+          await pending.replaceOne(
+            { id, state: "pending" },
+            { ...current, retryAt },
+          );
+        else
+          await pending.updateOne(
+            { id, state: "pending" },
+            { $set: { state: "cancelled", retryAt, expiresAt: retryAt } },
+          );
+        return reply
+          .header("retry-after", "60")
+          .code(503)
+          .send({ error: "MAIL_UNAVAILABLE", retryAt });
       }
     }
     return reply

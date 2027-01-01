@@ -37,6 +37,37 @@ function uuidForKey(value: string): string {
   const hex = bytes.toString("hex");
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
+// Never serialize the provider body. Brevo can include account information,
+// recipient addresses, links and the requesting IP in its error message.
+export function mailFailure(status: number, body: unknown) {
+  const message =
+    body &&
+    typeof body === "object" &&
+    "message" in body &&
+    typeof body.message === "string"
+      ? body.message
+      : "";
+  if (status === 401 || status === 403) {
+    if (
+      /unrecogni[sz]ed ip|ip address|whitelist|authori[sz]ed ip/i.test(message)
+    )
+      return "ip_not_authorized";
+    if (/key|credential/i.test(message)) return "invalid_credentials";
+    return "access_denied";
+  }
+  if (status === 429) return "throttled";
+  if (status >= 500) return "provider_unavailable";
+  return "rejected";
+}
+export class DeliveryFailure extends Error {
+  constructor(
+    readonly provider: EmailProvider,
+    readonly status: number,
+    readonly reason: ReturnType<typeof mailFailure>,
+  ) {
+    super("Email delivery failed");
+  }
+}
 export async function checkBrevoSandbox(config: EmailConfig) {
   if (config.provider !== "brevo")
     throw new Error("Expected Brevo configuration");
@@ -53,7 +84,12 @@ export async function checkBrevoSandbox(config: EmailConfig) {
     }),
     signal: AbortSignal.timeout(15000),
   });
-  return response.status;
+  const status = response.status;
+  if (response.ok) return { status, reason: "accepted" };
+  return {
+    status,
+    reason: mailFailure(status, await response.json().catch(() => null)),
+  };
 }
 export function createEmailSender(
   config: EmailConfig,
@@ -104,8 +140,8 @@ export function createEmailSender(
       },
     );
     if (!response.ok) {
+      const body: unknown = await response.json().catch(() => null);
       if (!resend && idempotencyKey && response.status === 400) {
-        const body: unknown = await response.json().catch(() => null);
         if (
           body &&
           typeof body === "object" &&
@@ -117,7 +153,11 @@ export function createEmailSender(
         )
           return;
       }
-      throw new Error("Email delivery failed");
+      throw new DeliveryFailure(
+        config.provider,
+        response.status,
+        mailFailure(response.status, body),
+      );
     }
   };
 }

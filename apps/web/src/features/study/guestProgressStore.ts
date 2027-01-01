@@ -125,7 +125,10 @@ export function saveGuestAdvance(event: GuestAdvance) {
 
 // Only retire the exact revision the server accepted. A newer edit in a
 // different tab must remain resumable, as must every unconfirmed session.
-export async function archiveLinkedSessions(sessions: GuestSession[]) {
+export async function archiveLinkedSessions(
+  sessions: GuestSession[],
+  discard = false,
+) {
   await Promise.all(
     sessions.map((sent) =>
       withSession(sent.deckId, "readwrite", (current, store) => {
@@ -136,7 +139,18 @@ export async function archiveLinkedSessions(sessions: GuestSession[]) {
           current.revision !== sent.revision
         )
           return;
-        store.put(current, ["linked", current.sessionId]);
+        if (!discard) store.put(current, ["linked", current.sessionId]);
+        else {
+          const cursor = store.openCursor(
+            IDBKeyRange.bound(["advance"], ["advance", []]),
+          );
+          cursor.onsuccess = () => {
+            const entry = cursor.result;
+            if (!entry) return;
+            if (entry.value?.sessionId === sent.sessionId) entry.delete();
+            entry.continue();
+          };
+        }
         store.delete(["session", current.deckId]);
       }),
     ),

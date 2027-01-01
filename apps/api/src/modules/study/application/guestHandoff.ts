@@ -30,18 +30,21 @@ export const handoffSchema = z.object({
 });
 export function resolveHandoff(input: z.infer<typeof handoffSchema>) {
   const sources = localizedBaseDecks(input.locale);
+  const sessionIds = new Set<string>();
   const seen = new Set<string>();
   return input.sessions.map((s) => {
     const source = sources.find((d) => d.id === s.deckId);
     if (
       !source ||
       seen.has(source.id) ||
+      sessionIds.has(s.sessionId) ||
       s.journeyId !== input.sessions[0].journeyId ||
       s.mode === "grammar" ||
       (s.mode === "kanji" && source.id !== "kanji")
     )
       throw new Error("INVALID_STARTER");
     seen.add(source.id);
+    sessionIds.add(s.sessionId);
     const indices = new Map(
       source.cards.map((c, i) => [starterCardId(source.id, c), i]),
     );
@@ -56,7 +59,21 @@ export function resolveHandoff(input: z.infer<typeof handoffSchema>) {
       if (index === undefined) throw new Error("UNKNOWN_CARD");
       return index;
     });
-    return { source, order, session: s };
+    // A second tab can advance the same session after the comparison.
+    // Only an exact replay of this position may retire its local copy.
+    const receipt = createHash("sha256")
+      .update(
+        JSON.stringify([
+          s.journeyId,
+          s.sessionId,
+          s.deckId,
+          s.mode,
+          s.cursor,
+          order,
+        ]),
+      )
+      .digest("hex");
+    return { source, order, session: s, receipt };
   });
 }
 
@@ -70,7 +87,7 @@ export async function carryGuestSessions(
   const created: string[] = [];
   try {
     let first;
-    for (const { source, order, session } of items) {
+    for (const { source, order, session, receipt } of items) {
       const { view, cardIds } = await copyStarter(db, userId, source);
       created.push(view.id);
       const remaining = order
@@ -90,6 +107,16 @@ export async function carryGuestSessions(
           guestSessionId: session.sessionId,
           originalTotal: order.length,
         });
+      const marked = await db.collection("deckCopies").updateOne(
+        {
+          userId,
+          sourceKind: "system",
+          sourceDeckId: source.id,
+          destinationDeckId: view.id,
+        },
+        { $set: { guestReceipt: receipt } },
+      );
+      if (!marked.matchedCount) throw new Error("GUEST_COPY_MISSING");
       first ??= { deck: view, study: remaining.length > 0 };
     }
     return first;

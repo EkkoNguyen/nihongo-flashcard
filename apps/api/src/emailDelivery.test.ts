@@ -7,7 +7,15 @@ import {
 afterEach(() => vi.unstubAllGlobals());
 describe("email providers", () => {
   it("checks only a fixed sandbox recipient without real delivery", async () => {
-    const probe = vi.fn().mockResolvedValue({ status: 401 });
+    const probe = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          message:
+            "We have detected you are using an unrecognised IP address 192.0.2.1. Private details",
+        }),
+        { status: 401 },
+      ),
+    );
     vi.stubGlobal("fetch", probe);
     expect(
       await checkBrevoSandbox({
@@ -15,12 +23,42 @@ describe("email providers", () => {
         from: "sender@example.test",
         apiKey: "test-key",
       }),
-    ).toBe(401);
+    ).toEqual({ status: 401, reason: "ip_not_authorized" });
     expect(JSON.parse(probe.mock.calls[0][1].body)).toMatchObject({
       to: [{ email: "activation@example.test" }],
       headers: { "X-Sib-Sandbox": "drop" },
     });
   });
+  it.each([
+    [201, "accepted"],
+    [401, "invalid_credentials"],
+    [403, "access_denied"],
+    [429, "throttled"],
+    [503, "provider_unavailable"],
+  ] as const)(
+    "classifies status %i without exposing provider content",
+    async (status, reason) => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue(
+          new Response(
+            JSON.stringify({
+              message:
+                status === 401 ? "Key not found" : "private provider details",
+            }),
+            { status },
+          ),
+        ),
+      );
+      expect(
+        await checkBrevoSandbox({
+          provider: "brevo",
+          from: "example@example.test",
+          apiKey: "example",
+        }),
+      ).toEqual({ status, reason });
+    },
+  );
   it("defaults to Resend and selects Brevo only with its own configuration", () => {
     expect(
       resolveEmailConfig({

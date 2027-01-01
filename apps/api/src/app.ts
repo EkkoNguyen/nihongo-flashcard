@@ -1,3 +1,4 @@
+import { registerGuestTransfer } from "./modules/study/presentation/guestTransfer.js";
 import { registerQueueRoutes } from "./modules/review/presentation/queues.js";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { registerSettingsRoutes } from "./modules/planning/presentation/settings.js";
@@ -109,6 +110,7 @@ export const createApp = async (
       registerQueueRoutes(routes, db);
       registerSettingsRoutes(routes, db);
       registerStudySessions(routes, db);
+      registerGuestTransfer(routes, db);
     });
   }
 

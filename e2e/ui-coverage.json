@@ -1,6 +1,7 @@
 {
   "projects": ["desktop", "mobile"],
   "specs": {
+    "e2e/guest-transfer.spec.ts": ["guest-comparison", "activation-retry"],
     "e2e/journey.spec.ts": ["planned-home", "retry-summary"],
     "e2e/account-sessions.spec.ts": [
       "password-revoke",

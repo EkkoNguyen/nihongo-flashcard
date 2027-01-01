@@ -302,3 +302,139 @@
     flex-basis: 100%;
   }
 }
+.transfer-account,
+.transfer-metrics {
+  display: flex;
+  align-items: center;
+  margin: 18px 0;
+  gap: 12px;
+}
+.transfer-account > b {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  background: #d8f9f0;
+  color: #005869;
+}
+.transfer-account small,
+.transfer-options small,
+.transfer-details small {
+  display: block;
+  color: #526581;
+  line-height: 1.5;
+  font-size: 14px;
+  font-weight: 400;
+  margin-top: 3px;
+}
+.transfer-metrics {
+  border-radius: 14px;
+  background: #f1f6ff;
+  text-align: center;
+  padding: 18px 0;
+  gap: 0;
+  color: #405b84;
+  font-size: 14px;
+}
+.transfer-metrics > div {
+  width: 33.333%;
+  padding: 0 4px;
+}
+.transfer-metrics > div + div {
+  border-left: 1px solid #c8d9fa;
+}
+.transfer-metrics strong {
+  display: block;
+  color: #13284b;
+  font-size: 20px;
+}
+.transfer-options {
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+.transfer-options legend {
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+.transfer-options label {
+  display: flex;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid #d3e2fc;
+  font-weight: 700;
+  margin-bottom: 12px;
+  cursor: pointer;
+  align-items: flex-start;
+}
+.transfer-options label:has(:checked) {
+  border-color: #1558d6;
+  background: #f6f9ff;
+}
+.transfer-options label:focus-within {
+  outline: 2px solid #bad1ff;
+}
+.transfer-options label b {
+  color: #1558d6;
+  white-space: nowrap;
+  margin-left: auto;
+}
+.transfer-options input {
+  height: 19px;
+  width: 19px;
+  flex: none;
+  accent-color: #1558d6;
+  margin: 2px 0;
+}
+.transfer-details {
+  margin: 10px 0 22px;
+}
+.transfer-details summary {
+  text-align: center;
+  color: #1558d6;
+  font-weight: 600;
+  cursor: pointer;
+}
+.transfer-details > div {
+  padding: 10px;
+  border-bottom: 1px solid #dbe7ff;
+}
+.link-flow .ref-primary:disabled {
+  opacity: 0.57;
+  cursor: not-allowed;
+}
+.link-flow .ref-outline.full {
+  margin-top: 12px;
+  border: 1px solid #b5cdf6;
+}
+@media (max-width: 480px) {
+  .link-flow main:has(.transfer-account) {
+    padding: 16px 0;
+  }
+  .transfer-account,
+  .transfer-metrics {
+    margin: 12px 0;
+  }
+  .transfer-account > div {
+    min-width: 0;
+  }
+  .transfer-details {
+    margin-bottom: 14px;
+  }
+  .transfer-options label {
+    gap: 8px;
+    padding: 12px;
+    font-size: 14px;
+  }
+  .transfer-metrics {
+    padding: 12px 0;
+    font-size: 12px;
+  }
+  .transfer-metrics strong {
+    font-size: 17px;
+  }
+}

@@ -45,6 +45,40 @@ describeApi("new account activation", () => {
       link: new URL(mail.url).hash.slice("#activate=".length),
     };
   };
+  it("backs off on failed delivery, preserving the last code without disclosing provider details", async () => {
+    const email = randomUUID() + "@example.test";
+    const original = await start(email);
+    await f.db
+      .collection("activationRequests")
+      .updateOne({ id: original.id }, { $set: { retryAt: new Date(0) } });
+    f.failDelivery.add(email);
+    const failure = await send("/api/activation/resend", { id: original.id });
+    expect(failure.statusCode).toBe(503);
+    expect(failure.json()).toEqual({
+      error: "MAIL_UNAVAILABLE",
+      retryAt: expect.any(String),
+    });
+    expect(failure.headers["retry-after"]).toBe("60");
+    expect(
+      (await send("/api/activation/resend", { id: original.id })).statusCode,
+    ).toBe(429);
+    expect(
+      (
+        await send("/api/activation/complete", {
+          id: original.id,
+          code: original.code,
+          password,
+        })
+      ).statusCode,
+    ).toBe(200);
+    const second = randomUUID() + "@example.test";
+    f.failDelivery.add(second);
+    const attempt = () =>
+      send("/api/auth/sign-up/email", { name: "Learner", email: second });
+    expect((await attempt()).statusCode).toBe(503);
+    expect((await attempt()).statusCode).toBe(429);
+    expect(await f.db.collection("user").findOne({ email: second })).toBeNull();
+  });
   it("creates no member until proof and only accepts one of code and link", async () => {
     const email = randomUUID() + "@example.test";
     const { id, code, link } = await start(email);
@@ -178,6 +212,14 @@ describeApi("new account activation", () => {
       });
     expect((await complete([sessions[0], sessions[0]])).statusCode).toBe(400);
     expect(await f.db.collection("user").findOne({ email })).toBeNull();
+    expect(
+      (
+        await complete([
+          sessions[0],
+          { ...sessions[1], sessionId: sessions[0].sessionId },
+        ])
+      ).statusCode,
+    ).toBe(400);
     const response = await complete(sessions);
     expect(response.statusCode).toBe(200);
     const userId = response.json().user.id;
@@ -188,6 +230,78 @@ describeApi("new account activation", () => {
     expect(
       await f.db.collection("studySessions").countDocuments({ userId }),
     ).toBe(2);
+    expect(await f.db.collection("reviewLogs").countDocuments({ userId })).toBe(
+      0,
+    );
+  });
+
+  it("binds comparison to the signed-in account and imports only once across retries and tabs", async () => {
+    const email = randomUUID() + "@example.test";
+    const signup = await f.register({
+      url: "/api/auth/sign-up/email",
+      method: "POST",
+      headers,
+      payload: { name: "Learner", email, password },
+    });
+    const cookie = signup.cookies
+      .map(({ name, value }) => name + "=" + value)
+      .join("; ");
+    const userId = signup.json().user.id;
+    const d = localizedBaseDecks("vi")[0];
+    const session = {
+      journeyId: randomUUID(),
+      sessionId: randomUUID(),
+      deckId: d.id,
+      orderedCardIds: d.cards.map((c) => starterCardId(d.id, c)),
+      cursor: 1,
+      mode: "meaning",
+    };
+    const url = "/api/study/guest-transfer";
+    const body = {
+      action: "merge",
+      locale: "vi",
+      accountId: userId,
+      sessions: [session],
+    };
+    const transfer = (change: object = {}) =>
+      f.app.inject({
+        url,
+        method: "POST",
+        headers: { ...headers, cookie },
+        payload: { ...body, ...change },
+      });
+    expect((await send(url, body)).statusCode).toBe(401);
+    expect((await transfer({ accountId: randomUUID() })).statusCode).toBe(409);
+    expect(
+      (await transfer({ sessions: [{ ...session, cursor: 9999 }] })).statusCode,
+    ).toBe(400);
+    expect((await transfer({ action: "compare" })).json()).toMatchObject({
+      total: 0,
+      rows: [{ existing: false, seen: 1 }],
+    });
+    const results = await Promise.all([transfer(), transfer()]);
+    expect(results.some((r) => r.statusCode === 200)).toBe(true);
+    expect(results.every((r) => [200, 409].includes(r.statusCode))).toBe(true);
+    expect((await transfer()).json().accepted).toEqual([session.sessionId]);
+    expect(
+      (await transfer({ sessions: [{ ...session, cursor: 2 }] })).json()
+        .accepted,
+    ).toEqual([]);
+    expect(
+      (
+        await transfer({ sessions: [{ ...session, sessionId: randomUUID() }] })
+      ).json().accepted,
+    ).toEqual([]);
+    expect((await transfer({ action: "compare" })).json()).toMatchObject({
+      total: 1,
+      rows: [{ existing: true, imported: true }],
+    });
+    expect(
+      await f.db.collection("decks").countDocuments({ ownerId: userId }),
+    ).toBe(1);
+    expect(
+      await f.db.collection("studySessions").countDocuments({ userId }),
+    ).toBe(1);
     expect(await f.db.collection("reviewLogs").countDocuments({ userId })).toBe(
       0,
     );
