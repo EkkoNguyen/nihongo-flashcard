@@ -6,7 +6,7 @@ describeApi("decks API", () => {
   it("restricts decks and cards to their owner", async () => {
     const origin = "http://localhost:5173";
     const register = async (email: string) => {
-      const result = await fixture.app.inject({
+      const result = await fixture.register({
         method: "POST",
         url: "/api/auth/sign-up/email",
         headers: { origin },
@@ -94,7 +94,7 @@ describeApi("decks API", () => {
   it("imports validated cards idempotently and keeps decks private", async () => {
     const headers = { origin: "http://localhost:5173" };
     const register = async (email: string) => {
-      const result = await fixture.app.inject({
+      const result = await fixture.register({
         method: "POST",
         url: "/api/auth/sign-up/email",
         headers,

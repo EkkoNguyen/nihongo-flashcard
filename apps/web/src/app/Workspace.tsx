@@ -25,11 +25,13 @@ export function Workspace({
   onLogout,
   onRename,
   initialDeck,
+  initialStudy,
 }: {
   session: NonNullable<Session>;
   action: ActionState;
   onLogout: () => void;
   onRename: (name: string) => void;
+  initialStudy?: boolean;
   initialDeck?: Awaited<ReturnType<typeof copyToLibrary>>;
 }) {
   const { busy, error, run, setError } = action;
@@ -41,7 +43,9 @@ export function Workspace({
   const [cards, setCards] = useState<VocabularyCard[]>(
     initialDeck?.cards ?? [],
   );
-  const [view, setView] = useState<View>(initialDeck ? "detail" : "decks");
+  const [view, setView] = useState<View>(
+    initialDeck ? (initialStudy ? "study" : "detail") : "decks",
+  );
   const [initialStudyMode, setInitialStudyMode] = useState<Mode>();
 
   const [deckEditor, setDeckEditor] = useState<Deck | null>();
@@ -92,7 +96,9 @@ export function Workspace({
   const updateDeck = (deck: Deck) => {
     setDecks((items) =>
       items.some((item) => item.id === deck.id)
-        ? items.map((item) => (item.id === deck.id ? deck : item))
+        ? items.map((item) =>
+            item.id === deck.id ? { ...item, ...deck } : item,
+          )
         : [deck, ...items],
     );
     if (selected?.id === deck.id) setSelected(deck);
@@ -164,6 +170,11 @@ export function Workspace({
             onLogin={() => {}}
             onLibrary={() => setView("decks")}
             onSave={(deckId) => copyDeck(deckId, false)}
+            savedSources={
+              new Set(
+                decks.flatMap((d) => (d.copiedFrom ? [d.copiedFrom] : [])),
+              )
+            }
             onStudy={(deckId) => copyDeck(deckId, true)}
             busy={busy}
           />

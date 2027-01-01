@@ -19,12 +19,15 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: "pnpm dev:api",
+      // Keep the API running even if a separate build touches shared output.
+      command:
+        "pnpm --filter @nihongo/shared build && pnpm --filter @nihongo/api exec tsx src/server.ts",
       url: "http://127.0.0.1:13000/health",
       reuseExistingServer: false,
       timeout: 120_000,
       env: {
         NODE_ENV: "test",
+        OBOE_PREVIEW_MAIL: "1",
         EMAIL_FROM: "",
         BREVO_API_KEY: "",
         BREVO_FROM: "",

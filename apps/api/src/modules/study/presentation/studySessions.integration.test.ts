@@ -5,7 +5,7 @@ describeApi("studySessions API", () => {
   it("restores server-side sessions without repeating completed reviews", async () => {
     const headers = { origin: "http://localhost:5173" };
     const register = async (email: string) => {
-      const response = await fixture.app.inject({
+      const response = await fixture.register({
         method: "POST",
         url: "/api/auth/sign-up/email",
         headers,

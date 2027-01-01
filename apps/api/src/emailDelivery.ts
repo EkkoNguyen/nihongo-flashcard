@@ -37,6 +37,24 @@ function uuidForKey(value: string): string {
   const hex = bytes.toString("hex");
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
+export async function checkBrevoSandbox(config: EmailConfig) {
+  if (config.provider !== "brevo")
+    throw new Error("Expected Brevo configuration");
+  const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+    method: "POST",
+    redirect: "error",
+    headers: { "api-key": config.apiKey, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      sender: { email: config.from },
+      to: [{ email: "activation@example.test" }],
+      subject: "Sandbox",
+      textContent: "Sandbox",
+      headers: { "X-Sib-Sandbox": "drop" },
+    }),
+    signal: AbortSignal.timeout(15000),
+  });
+  return response.status;
+}
 export function createEmailSender(
   config: EmailConfig,
 ): (message: Message) => Promise<void> {
@@ -48,6 +66,7 @@ export function createEmailSender(
         : "https://api.brevo.com/v3/smtp/email",
       {
         method: "POST",
+        redirect: "error",
         headers: resend
           ? {
               Authorization: `Bearer ${config.apiKey}`,

@@ -8,6 +8,29 @@ type CollectionDefinition = {
 
 const collectionDefinitions: CollectionDefinition[] = [
   {
+    name: "activationRequests",
+    validator: {
+      $jsonSchema: {
+        bsonType: "object",
+        required: ["expiresAt"],
+        properties: { expiresAt: { bsonType: "date" } },
+      },
+    },
+    indexes: [
+      {
+        key: { expiresAt: 1 },
+        name: "activation_expiry",
+        expireAfterSeconds: 0,
+      },
+      {
+        key: { id: 1 },
+        name: "activation_request_id",
+        unique: true,
+        sparse: true,
+      },
+    ],
+  },
+  {
     name: "decks",
     validator: {
       $jsonSchema: {
@@ -276,6 +299,7 @@ const collectionDefinitions: CollectionDefinition[] = [
         properties: {
           userId: { bsonType: "string" },
           sourceDeckId: { bsonType: "string" },
+          sourceKind: { enum: ["system", "community"] },
           destinationDeckId: { bsonType: "string" },
           copiedAt: { bsonType: "date" },
         },
@@ -298,6 +322,26 @@ export const getProductCollections = (db: Db): Record<string, Collection> =>
   Object.fromEntries(
     collectionDefinitions.map(({ name }) => [name, db.collection(name)]),
   );
+
+// Live instances can overlap during deployment. Never change an existing validator here.
+export async function ensureActivationStorage(db: Db): Promise<void> {
+  const definition = collectionDefinitions.find(
+    (d) => d.name === "activationRequests",
+  )!;
+  if (!(await collectionExists(db, definition.name))) {
+    try {
+      await db.createCollection(definition.name, {
+        validator: definition.validator,
+        validationLevel: "moderate",
+        validationAction: "error",
+      });
+    } catch (error) {
+      if (!(error instanceof Error && "code" in error && error.code === 48))
+        throw error;
+    }
+  }
+  await db.collection(definition.name).createIndexes(definition.indexes);
+}
 
 export const setupProductCollections = async (db: Db): Promise<void> => {
   for (const definition of collectionDefinitions) {

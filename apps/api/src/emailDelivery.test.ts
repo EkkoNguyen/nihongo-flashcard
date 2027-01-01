@@ -1,7 +1,26 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createEmailSender, resolveEmailConfig } from "./emailDelivery.js";
+import {
+  createEmailSender,
+  resolveEmailConfig,
+  checkBrevoSandbox,
+} from "./emailDelivery.js";
 afterEach(() => vi.unstubAllGlobals());
 describe("email providers", () => {
+  it("checks only a fixed sandbox recipient without real delivery", async () => {
+    const probe = vi.fn().mockResolvedValue({ status: 401 });
+    vi.stubGlobal("fetch", probe);
+    expect(
+      await checkBrevoSandbox({
+        provider: "brevo",
+        from: "sender@example.test",
+        apiKey: "test-key",
+      }),
+    ).toBe(401);
+    expect(JSON.parse(probe.mock.calls[0][1].body)).toMatchObject({
+      to: [{ email: "activation@example.test" }],
+      headers: { "X-Sib-Sandbox": "drop" },
+    });
+  });
   it("defaults to Resend and selects Brevo only with its own configuration", () => {
     expect(
       resolveEmailConfig({

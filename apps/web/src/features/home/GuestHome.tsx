@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { guestSnapshots } from "../study/guestProgressStore.js";
 import {
   BarChart3,
   BookOpen,
@@ -48,10 +49,14 @@ const guestRequest = async <T,>(path: string): Promise<T> => {
 type Section = "home" | "discover" | "schedule" | "stats";
 
 export function GuestHome({
+  localOnly = false,
+  onLink,
+  pendingActivation,
   onLogin,
   onRegister,
   onLibrary,
   onSave,
+  savedSources,
   onStudy,
   busy = false,
   onProgress,
@@ -60,10 +65,14 @@ export function GuestHome({
   embedded = false,
   onNavigate,
 }: {
+  localOnly?: boolean;
   onLogin: (deckId?: string) => void;
+  onLink?: (deckId?: string) => void;
+  pendingActivation?: boolean;
   onRegister?: (deckId?: string) => void;
   onLibrary?: () => void;
   onSave?: (deckId: string) => void;
+  savedSources?: ReadonlySet<string>;
   onStudy?: (deckId: string) => void;
   busy?: boolean;
   onProgress?: (section: "schedule" | "stats") => void;
@@ -77,6 +86,22 @@ export function GuestHome({
   const [selectedId, setSelectedId] = useState("n5");
   const baseDecks = localizedBaseDecks(locale);
   const [study, setStudy] = useState(false);
+  const [hasProgress, setHasProgress] = useState(false);
+  useEffect(() => {
+    if (embedded || study || section !== "home") return;
+    let active = true;
+    void guestSnapshots().then(
+      (items) => {
+        if (active) setHasProgress(items.length > 0);
+      },
+      () => {
+        if (active) setHasProgress(false);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [embedded, study, section]);
   const [studyPrompt, setStudyPrompt] = useState(false);
   const [showLogin, setShowLogin] = useState(false);
   const [loginForDeck, setLoginForDeck] = useState(false);
@@ -106,7 +131,7 @@ export function GuestHome({
       title: t("Thống kê", "Statistics"),
       icon: BarChart3,
     },
-  ];
+  ].filter(({ id }) => !localOnly || id === "home" || id === "discover");
 
   return (
     <div className={embedded ? "embedded-discovery" : "reference-app"}>
@@ -119,15 +144,17 @@ export function GuestHome({
             </a>
             <div className="reference-top-actions">
               <LanguagePicker />
-              <button
-                className="top-login"
-                onClick={() => (onLibrary ? onLibrary() : onLogin())}
-              >
-                <LogIn size={19} />{" "}
-                {onLibrary
-                  ? t("Bộ thẻ của tôi", "My decks")
-                  : t("Đăng nhập", "Sign in")}
-              </button>
+              {!localOnly && (
+                <button
+                  className="top-login"
+                  onClick={() => (onLibrary ? onLibrary() : onLogin())}
+                >
+                  <LogIn size={19} />{" "}
+                  {onLibrary
+                    ? t("Bộ thẻ của tôi", "My decks")
+                    : t("Đăng nhập", "Sign in")}
+                </button>
+              )}
             </div>
           </header>
           <aside className="reference-sidebar">
@@ -175,11 +202,21 @@ export function GuestHome({
           </p>
         )}
         {study ? (
-          <GuestStudy deck={selected} onBack={() => setStudy(false)} />
+          <GuestStudy
+            key={selected.id}
+            deck={selected}
+            guestProgress={!embedded}
+            onLink={onLink ? () => onLink(selected.id) : undefined}
+            pendingActivation={pendingActivation}
+            onBack={() => setStudy(false)}
+          />
         ) : section === "discover" ? (
           <CommunityDecks
+            localOnly={localOnly}
+            guestProgress={!embedded}
             onLogin={onLogin}
             onSave={onSave}
+            savedSources={savedSources}
             onStudy={onStudy}
             onLibrary={onLibrary}
             busy={busy}
@@ -236,6 +273,13 @@ export function GuestHome({
                     {t("Khám phá bộ thẻ", "Discover decks")}{" "}
                     <ChevronRight size={19} />
                   </button>
+                  {onLink && (hasProgress || pendingActivation) && (
+                    <button className="ref-outline" onClick={() => onLink()}>
+                      {pendingActivation
+                        ? t("Nhập mã kích hoạt", "Enter activation code")
+                        : t("Liên kết email", "Link email")}
+                    </button>
+                  )}
                 </div>
               )}
               {section === "home" && (
@@ -249,15 +293,20 @@ export function GuestHome({
                       )}
                     </h2>
                     <p>
-                      {onLibrary
+                      {localOnly
                         ? t(
-                            "Chọn một bộ thẻ có sẵn và bắt đầu luyện tập.",
-                            "Choose a starter deck and begin practicing.",
+                            "Bản học khách lưu tiến độ trên trình duyệt này. Bạn có thể quay lại để học tiếp.",
+                            "Guest progress is saved in this browser. Return here to continue studying.",
                           )
-                        : t(
-                            "Bạn có thể học ngay mà không cần đăng nhập.",
-                            "You can start learning without signing in.",
-                          )}
+                        : onLibrary
+                          ? t(
+                              "Chọn một bộ thẻ có sẵn và bắt đầu luyện tập.",
+                              "Choose a starter deck and begin practicing.",
+                            )
+                          : t(
+                              "Bạn có thể học ngay mà không cần đăng nhập.",
+                              "You can start learning without signing in.",
+                            )}
                     </p>
                     <span>
                       {t(
@@ -381,18 +430,20 @@ export function GuestHome({
                     <Play size={19} /> {t("Học ngay", "Study now")}{" "}
                     <ChevronRight size={20} />
                   </button>
-                  <button
-                    className="ref-outline full"
-                    onClick={() => {
-                      if (onSave) onSave(selected.id);
-                      else {
-                        setLoginForDeck(true);
-                        setShowLogin(true);
-                      }
-                    }}
-                  >
-                    {t("Lưu vào thư viện", "Save to library")}
-                  </button>
+                  {!localOnly && (
+                    <button
+                      className="ref-outline full"
+                      onClick={() => {
+                        if (onSave) onSave(selected.id);
+                        else {
+                          setLoginForDeck(true);
+                          setShowLogin(true);
+                        }
+                      }}
+                    >
+                      {t("Lưu vào thư viện", "Save to library")}
+                    </button>
+                  )}
                 </>
               ) : (
                 <>

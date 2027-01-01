@@ -184,6 +184,7 @@ export function ImportCards({ deckId, request, onImported, onClose }: Props) {
         aria-modal="true"
         aria-labelledby="import-title"
         onKeyDown={(event) => {
+          if (event.currentTarget.querySelector("select:where(:open)")) return;
           if (event.key === "Escape" && !busy) {
             event.preventDefault();
             close();

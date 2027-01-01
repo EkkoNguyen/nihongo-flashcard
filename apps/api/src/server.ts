@@ -1,10 +1,11 @@
 import { createApp } from "./app.js";
 import { config } from "./config.js";
 import { connectMongo } from "./db/mongo.js";
+import { ensureActivationStorage } from "./db/schema.js";
 import { createAuth } from "./modules/identity/presentation/auth.js";
 import { createMediaStore } from "./media.js";
 import { runReminderJob } from "./modules/planning/application/reminderJob.js";
-import { resolveEmailConfig } from "./emailDelivery.js";
+import { resolveEmailConfig, checkBrevoSandbox } from "./emailDelivery.js";
 import {
   createReminderSender,
   startReminderScheduler,
@@ -14,6 +15,7 @@ const mongo = config.MONGODB_URI ? await connectMongo() : undefined;
 let auth: ReturnType<typeof createAuth> | undefined;
 if (mongo) {
   try {
+    await ensureActivationStorage(mongo.db);
     auth = createAuth(mongo.db);
   } catch (error) {
     await mongo.client.close();
@@ -36,7 +38,16 @@ try {
   await app.listen({ host: config.API_HOST, port: config.API_PORT });
   const emailConfig =
     config.NODE_ENV === "test" ? undefined : resolveEmailConfig(config);
-  if (mongo && emailConfig) {
+  if (config.NODE_ENV === "production" && emailConfig?.provider === "brevo") {
+    void checkBrevoSandbox(emailConfig)
+      .then((status) => app.log.info({ status }, "Brevo sandbox probe"))
+      .catch(() => app.log.warn("Brevo sandbox unreachable"));
+  }
+  const remindersEnabled =
+    config.REMINDERS_ENABLED === undefined
+      ? config.NODE_ENV !== "production"
+      : config.REMINDERS_ENABLED === "1";
+  if (mongo && emailConfig && remindersEnabled) {
     const send = createReminderSender(emailConfig, config.WEB_ORIGIN);
     stopReminders = startReminderScheduler(
       async () => {

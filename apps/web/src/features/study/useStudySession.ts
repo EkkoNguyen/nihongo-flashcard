@@ -13,9 +13,14 @@ import {
 import { modes, type Mode } from "./studyModes.js";
 
 import { useStudyAudio } from "./useStudyAudio.js";
+import { guestCards } from "./guestProgress.js";
+import { useGuestProgress } from "./useGuestProgress.js";
 import type { ReviewRating as Rating } from "@nihongo/shared";
 export type StudyProps = {
   deck: BaseDeck;
+  guestProgress?: boolean;
+  onLink?: () => void;
+  pendingActivation?: boolean;
   onBack: () => void;
   onRate?: (
     cardId: string,
@@ -41,6 +46,7 @@ export type StudyProps = {
 };
 export function useStudySession({
   deck,
+  guestProgress = false,
   onBack,
   onRate,
   onLoadQueue,
@@ -49,6 +55,8 @@ export function useStudySession({
   initialMode,
 }: StudyProps) {
   const { t } = useLocale();
+  const guest = useGuestProgress(deck.id, guestProgress);
+  const [replacementConfirmed, setReplacementConfirmed] = useState(false);
   const [mode, setMode] = useState<Mode | null>(null);
   const [choiceSeed] = useState(
     () => crypto.getRandomValues(new Uint32Array(1))[0],
@@ -138,11 +146,14 @@ export function useStudySession({
   const selectedMode = modes.find((item) => item.id === mode);
   const audioAvailable =
     Boolean(japaneseVoice) || deck.cards.some((item) => item.audioUrl);
-  const studyCards = onLoadQueue
-    ? queuedCards
-    : mode === "listening"
-      ? listeningCards
-      : deck.cards;
+  const studyCards =
+    guestProgress && guest.unfinished && mode
+      ? (guestCards(guest.unfinished, deck) ?? [])
+      : onLoadQueue || guestProgress
+        ? queuedCards
+        : mode === "listening"
+          ? listeningCards
+          : deck.cards;
   const card = studyCards[index];
   useEffect(() => {
     elapsed.current = 0;
@@ -164,8 +175,13 @@ export function useStudySession({
   const { choices, grammarChoices, kanjiChoices, correct, distinctMeanings } =
     buildStudyQuestion(deck, card, index, mode, choiceSeed, answer);
 
-  const next = () => {
+  const next = async () => {
+    if (guest.saving) return;
     audio.stop();
+    if (guestProgress && !(await guest.advance())) {
+      changeMode();
+      return;
+    }
     setIndex((value) => value + 1);
     setReveal(false);
     setChecked(false);
@@ -290,7 +306,7 @@ export function useStudySession({
           return;
         }
       }
-      next();
+      void next();
     } catch {
       setError(
         t(
@@ -324,7 +340,11 @@ export function useStudySession({
           : selected === "listening" && !japaneseVoice
             ? deck.cards.filter((item) => item.audioUrl)
             : deck.cards;
-    if (onLoadQueue) {
+    if (guestProgress) {
+      setReplacementConfirmed(false);
+      if (!eligible.length || !(await guest.start(selected, eligible))) return;
+      setQueuedCards(eligible);
+    } else if (onLoadQueue) {
       setLoadingQueue(true);
       try {
         const ids = await onLoadQueue(selected, extra);
@@ -409,7 +429,50 @@ export function useStudySession({
     void startMode(initialMode);
   }, [initialMode, loadingSession, sessionLoadError, savedSession]);
 
-  const resumeSession = () => {
+  const resumeSession = async () => {
+    if (guestProgress) {
+      setReplacementConfirmed(false);
+      const current = await guest.refresh();
+      if (!current || current.cursor === current.orderedCardIds.length) {
+        setSessionNotice(
+          t("Phiên này đã kết thúc.", "This session has ended."),
+        );
+        return;
+      }
+      const cards = guestCards(current, deck);
+      if (!cards) {
+        setError(
+          t(
+            "Bộ thẻ đã thay đổi. Hãy chọn chế độ để bắt đầu phiên mới.",
+            "This deck has changed. Choose a mode to start a new session.",
+          ),
+        );
+        return;
+      }
+      if (
+        unavailable(current.mode) ||
+        (current.mode === "listening" &&
+          !japaneseVoice &&
+          cards.slice(current.cursor).some((card) => !card.audioUrl))
+      ) {
+        setError(
+          t(
+            "Thiết bị này chưa hỗ trợ chế độ đã lưu. Phiên học vẫn được giữ lại.",
+            "This device cannot run the saved mode. Your session is still available.",
+          ),
+        );
+        return;
+      }
+      audio.stop();
+      setQueuedCards(cards);
+      setIndex(current.cursor);
+      setReveal(false);
+      setChecked(false);
+      setAnswer("");
+      setError("");
+      setMode(current.mode);
+      return;
+    }
     if (!savedSession) return;
     const byId = new Map(deck.cards.map((item) => [item.id, item]));
     const remaining = savedSession.remaining.flatMap((id) => {
@@ -452,7 +515,8 @@ export function useStudySession({
     setMode(savedSession.mode);
   };
 
-  const changeMode = () => {
+  const changeMode = (confirmed = false) => {
+    setReplacementConfirmed(guestProgress && confirmed);
     audio.stop();
     setMode(null);
     setIndex(0);
@@ -462,16 +526,47 @@ export function useStudySession({
     setError("");
   };
   const pendingRating = pendingReview.current?.rating;
+  const savedGuest = guest.unfinished;
+  const offset = Math.max(
+    0,
+    (currentRemote.current?.originalTotal ?? studyCards.length) -
+      studyCards.length,
+  );
+  const guestWarning = guest.storageError
+    ? guest.lastSaved
+      ? t(
+          `Trình duyệt không thể lưu tiến độ mới. Vị trí đã lưu gần nhất là thẻ ${guest.lastSaved}.`,
+          `This browser cannot save new progress. Last saved position is card ${guest.lastSaved}.`,
+        )
+      : t(
+          "Trình duyệt không thể lưu tiến độ mới. Bạn vẫn có thể học trong tab này.",
+          "This browser cannot save new progress. You can keep studying in this tab.",
+        )
+    : null;
   return {
-    sessionNotice,
-    loadingSession,
+    guestProgress,
+    offset,
+    guestWarning,
+    replacementConfirmed,
+    sessionNotice: guest.conflict
+      ? t(
+          "Phiên đã thay đổi ở tab khác. Đã tải lại tiến độ mới nhất.",
+          "Another tab changed this session. The latest progress has been loaded.",
+        )
+      : sessionNotice,
+    loadingSession: loadingSession || guest.loading,
     sessionLoadError,
     fetchSession,
-    savedSession,
+    savedSession: savedGuest
+      ? {
+          mode: savedGuest.mode,
+          remaining: savedGuest.orderedCardIds.slice(savedGuest.cursor),
+        }
+      : savedSession,
     resumeSession,
-    storageError,
+    storageError: storageError || guest.storageError,
     error,
-    loadingQueue,
+    loadingQueue: loadingQueue || guest.saving,
     distinctMeanings,
     audioAvailable,
     startMode,
@@ -483,7 +578,7 @@ export function useStudySession({
     finishedRemotely,
     selectedMode,
     index,
-    savingReview,
+    savingReview: savingReview || guest.saving,
     reveal,
     setReveal,
     answer,

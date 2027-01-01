@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe } from "vitest";
 import { MongoClient } from "mongodb";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 
 const mongoUri = process.env.MVP_TEST_MONGODB_URI;
 if (
@@ -20,6 +20,7 @@ export function useTestApp() {
   let app: FastifyInstance;
   let recoveryUrl = "";
   const media = new Map<string, Buffer>();
+  const mail = new Map<string, { url: string; code: string }>();
 
   beforeAll(async () => {
     process.env.BETTER_AUTH_SECRET =
@@ -35,9 +36,16 @@ export function useTestApp() {
     const db = client.db(databaseName);
     await setupProductCollections(db);
     app = await createApp({
-      auth: createAuth(db, async ({ url }) => {
-        recoveryUrl = url;
-      }),
+      auth: createAuth(
+        db,
+        async ({ url }) => {
+          recoveryUrl = url;
+        },
+        undefined,
+        async ({ email, url, code }) => {
+          mail.set(email, { url, code });
+        },
+      ),
       db,
       mediaStore: {
         async put(data) {
@@ -67,6 +75,27 @@ export function useTestApp() {
   });
 
   return {
+    mail,
+    async register(options: {
+      method: "POST";
+      url: string;
+      headers: Record<string, string>;
+      payload: { name?: string; email: string; password: string };
+    }): Promise<LightMyRequestResponse> {
+      const response = await app.inject(options);
+      if (response.statusCode !== 202) return response;
+      const { email, password } = options.payload;
+      return app.inject({
+        url: "/api/activation/complete",
+        method: "POST",
+        headers: options.headers,
+        payload: {
+          id: response.json().id,
+          code: mail.get(email.toLowerCase())?.code,
+          password,
+        },
+      });
+    },
     get app() {
       return app;
     },

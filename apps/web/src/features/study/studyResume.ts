@@ -11,6 +11,7 @@ export type StudyResume = {
   pending?: { id: string; rating: StudyRating; durationMs?: number };
 };
 export type RemoteStudySession = {
+  originalTotal?: number;
   sessionId: string;
   mode: StudyMode;
   remaining: { cardId: string; eventId: string }[];

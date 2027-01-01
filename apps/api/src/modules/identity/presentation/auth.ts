@@ -10,6 +10,8 @@ import {
   resolveEmailConfig,
 } from "../../../emailDelivery.js";
 import { authEmail } from "../infrastructure/authEmail.js";
+import { registerActivation, type ActivationMail } from "./activation.js";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 type ResetMail = (input: { email: string; url: string }) => Promise<void>;
 
@@ -17,6 +19,7 @@ export const createAuth = (
   db: Db,
   sendResetMail?: ResetMail,
   sendVerificationMail?: ResetMail,
+  sendActivationMail?: ActivationMail,
 ) => {
   if (!config.BETTER_AUTH_SECRET) {
     throw new Error("BETTER_AUTH_SECRET must contain at least 32 characters.");
@@ -42,15 +45,30 @@ export const createAuth = (
             ...authEmail("verify", url),
           })
       : undefined);
-  return betterAuth({
+  const approvedAddress = new AsyncLocalStorage<string>();
+  const auth = betterAuth({
     database: mongodbAdapter(db),
     secret: config.BETTER_AUTH_SECRET,
     baseURL: config.BETTER_AUTH_URL,
     trustedOrigins: [config.WEB_ORIGIN],
+    // The public route only issues a challenge. Only the server calls signUpEmail.
+    disabledPaths: ["/sign-up/email"],
+    databaseHooks: {
+      user: {
+        create: {
+          before: async (user) => {
+            if (approvedAddress.getStore() !== user.email)
+              throw new Error("ACTIVATION_REQUIRED");
+            return { data: { ...user, emailVerified: true } };
+          },
+        },
+      },
+    },
     ...(verifyMail
       ? {
           emailVerification: {
-            sendOnSignUp: true,
+            sendOnSignUp: false,
+            sendOnSignIn: true,
             sendVerificationEmail: async ({
               user,
               url,
@@ -69,6 +87,7 @@ export const createAuth = (
       : {}),
     emailAndPassword: {
       enabled: true,
+      requireEmailVerification: true,
       revokeSessionsOnPasswordReset: true,
       onPasswordReset: async ({ user }) => {
         await db.collection("verification").deleteMany({
@@ -86,8 +105,24 @@ export const createAuth = (
           }
         : {}),
     },
-    advanced: { useSecureCookies: config.NODE_ENV === "production" },
+    advanced: {
+      useSecureCookies: config.NODE_ENV === "production",
+      ...(config.OBOE_ORIGIN_SECRET
+        ? { ipAddress: { ipAddressHeaders: ["x-oboe-ip"] } }
+        : {}),
+    },
   });
+  const activationMail: ActivationMail | undefined =
+    sendActivationMail ??
+    (delivery
+      ? async ({ email, code, url }) =>
+          delivery({ email, ...authEmail("verify", url, code) })
+      : undefined);
+  const createActivatedUser = (name: string, email: string, password: string) =>
+    approvedAddress.run(email, () =>
+      auth.api.signUpEmail({ body: { name, email, password } }),
+    );
+  return Object.assign(auth, { activationMail, createActivatedUser });
 };
 
 export type Auth = ReturnType<typeof createAuth>;
@@ -97,6 +132,7 @@ export const registerAuthRoutes = (
   auth: Auth,
   db?: Db,
 ) => {
+  if (db) registerActivation(app, auth, db);
   app.route({
     method: ["GET", "POST"],
     url: "/api/auth/*",

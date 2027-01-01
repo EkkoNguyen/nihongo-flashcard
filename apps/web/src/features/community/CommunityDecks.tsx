@@ -3,7 +3,15 @@ import { localizedBaseDecks, type BaseDeck } from "@nihongo/shared";
 import { GuestStudy } from "../study/GuestStudy.js";
 import { StudyCopyPrompt } from "../study/StudyCopyPrompt.js";
 import { useLocale } from "../../locale.js";
-import { ArrowLeft, BookOpen, Search } from "lucide-react";
+import {
+  ArrowLeft,
+  BadgeCheck,
+  BookOpen,
+  Check,
+  ChevronRight,
+  Search,
+  UserRound,
+} from "lucide-react";
 import "./community.css";
 
 type Entry = {
@@ -17,20 +25,28 @@ type Entry = {
 };
 const baseUrl = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:3000";
 export function CommunityDecks({
+  localOnly = false,
+  guestProgress = false,
   onLogin,
   onSave,
+  savedSources,
   onStudy,
   onLibrary,
   busy: parentBusy = false,
 }: {
+  localOnly?: boolean;
+  guestProgress?: boolean;
   onLogin: (deckId?: string) => void;
   onSave?: (deckId: string) => void;
+  savedSources?: ReadonlySet<string>;
   onStudy?: (deckId: string) => void;
   onLibrary?: () => void;
   busy?: boolean;
 }) {
   const { t, locale } = useLocale();
-  const [source, setSource] = useState<"all" | "system" | "community">("all");
+  const [source, setSource] = useState<"all" | "system" | "community">(
+    localOnly ? "system" : "all",
+  );
   const [query, setQuery] = useState("");
   const [level, setLevel] = useState("");
   const [cardType, setCardType] = useState("");
@@ -92,6 +108,11 @@ export function CommunityDecks({
     };
   }, [t, query, level, cardType, offset, source]);
   const systemDecks = localizedBaseDecks(locale);
+  const typeNames = new Map([
+    ["vocabulary", t("Từ vựng", "Vocabulary")],
+    ["kanji", "Kanji"],
+    ["grammar", t("Ngữ pháp", "Grammar")],
+  ]);
   useEffect(() => {
     if (selectedSource !== "system" || !selected?.id) return;
     const localized = localizedBaseDecks(locale).find(
@@ -118,7 +139,11 @@ export function CommunityDecks({
             title: deck.title,
             count: deck.cards.length,
             jlptLevel: deck.jlptLevel ?? null,
-            cardTypes: [],
+            cardTypes: [
+              ...new Set(
+                deck.cards.map((card) => card.cardType ?? "vocabulary"),
+              ),
+            ],
             author: null,
             source: "system",
           }))
@@ -161,7 +186,14 @@ export function CommunityDecks({
     }
   };
   if (studying && selected)
-    return <GuestStudy deck={selected} onBack={() => setStudying(false)} />;
+    return (
+      <GuestStudy
+        key={selected.id}
+        deck={selected}
+        guestProgress={guestProgress && selectedSource === "system"}
+        onBack={() => setStudying(false)}
+      />
+    );
   const selectedId =
     selectedSource === "system" ? selected?.id : `community:${selected?.id}`;
   return (
@@ -177,10 +209,15 @@ export function CommunityDecks({
       )}
       <h1>{t("Khám phá bộ thẻ", "Discover decks")}</h1>
       <p>
-        {t(
-          "Tìm bộ thẻ từ Oboe Journey và cộng đồng, xem trước rồi chọn cách học phù hợp.",
-          "Find decks from Oboe Journey and the community, preview them and choose how to study.",
-        )}
+        {localOnly
+          ? t(
+              "Chọn bộ thẻ có sẵn để xem trước và học thử.",
+              "Choose a starter deck to preview and study.",
+            )
+          : t(
+              "Tìm bộ thẻ từ Oboe Journey và cộng đồng, xem trước rồi chọn cách học phù hợp.",
+              "Find decks from Oboe Journey and the community, preview them and choose how to study.",
+            )}
       </p>
       {!selected && (
         <div className="community-filters">
@@ -197,19 +234,23 @@ export function CommunityDecks({
               />
             </div>
           </label>
-          <label>
-            {t("Nguồn bộ thẻ", "Deck source")}
-            <select
-              value={source}
-              onChange={(event) =>
-                setSource(event.target.value as "all" | "system" | "community")
-              }
-            >
-              <option value="all">{t("Tất cả nguồn", "All sources")}</option>
-              <option value="system">Oboe Journey</option>
-              <option value="community">{t("Cộng đồng", "Community")}</option>
-            </select>
-          </label>
+          {!localOnly && (
+            <label>
+              {t("Nguồn bộ thẻ", "Deck source")}
+              <select
+                value={source}
+                onChange={(event) =>
+                  setSource(
+                    event.target.value as "all" | "system" | "community",
+                  )
+                }
+              >
+                <option value="all">{t("Tất cả nguồn", "All sources")}</option>
+                <option value="system">Oboe Journey</option>
+                <option value="community">{t("Cộng đồng", "Community")}</option>
+              </select>
+            </label>
+          )}
           <label>
             {t("Trình độ JLPT", "JLPT level")}
             <select
@@ -231,9 +272,11 @@ export function CommunityDecks({
               onChange={(event) => setCardType(event.target.value)}
             >
               <option value="">{t("Tất cả loại thẻ", "All card types")}</option>
-              <option value="vocabulary">{t("Từ vựng", "Vocabulary")}</option>
-              <option value="kanji">Kanji</option>
-              <option value="grammar">{t("Ngữ pháp", "Grammar")}</option>
+              {Array.from(typeNames, ([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
             </select>
           </label>
         </div>
@@ -257,37 +300,69 @@ export function CommunityDecks({
       )}
       {!selected && (
         <div className="community-grid">
-          {allEntries.map((entry) => (
-            <article
-              className="community-deck-card"
-              key={`${entry.source}:${entry.id}`}
-            >
-              <span className="community-deck-icon">
-                <BookOpen size={24} />
-              </span>
-              <span className={`deck-source deck-source-${entry.source}`}>
-                {entry.source === "system"
-                  ? "Oboe Journey"
-                  : t("Cộng đồng", "Community")}
-              </span>
-              <h3>{entry.title}</h3>
-              <p>
-                {entry.count} {t("thẻ", "cards")}
-                {entry.jlptLevel && ` · ${entry.jlptLevel}`}
-                {entry.source === "community" &&
-                  ` · ${t("Tác giả", "Author")}: ${entry.author ?? t("Ẩn danh", "Anonymous")}`}
-              </p>
+          {allEntries.map((entry) => {
+            const system = entry.source === "system";
+            const saved = savedSources?.has(
+              system ? entry.id : `community:${entry.id}`,
+            );
+            const type =
+              entry.cardTypes.length === 1
+                ? typeNames.get(entry.cardTypes[0])
+                : null;
+            return (
               <button
                 type="button"
-                className="ref-outline"
+                className="community-deck-card"
+                data-saved={saved}
+                key={`${entry.source}:${entry.id}`}
                 disabled={busy}
                 aria-label={`${t("Xem bộ thẻ", "View deck")} ${entry.title}`}
+                aria-describedby={`deck-source-${entry.source}-${entry.id} deck-meta-${entry.source}-${entry.id}`}
                 onClick={() => void open(entry)}
               >
-                {t("Xem trước", "Preview")}
+                <span className="community-deck-header">
+                  <span className="community-deck-icon">
+                    <BookOpen size={22} />
+                  </span>
+                  <span
+                    id={`deck-source-${entry.source}-${entry.id}`}
+                    className={`deck-source deck-source-${entry.source}`}
+                  >
+                    {system ? (
+                      <BadgeCheck size={16} />
+                    ) : (
+                      <UserRound size={16} />
+                    )}
+                    <span>
+                      {system
+                        ? "Oboe Journey"
+                        : entry.author || t("Ẩn danh", "Anonymous")}
+                    </span>
+                  </span>
+                </span>
+                <span className="community-deck-title">
+                  <strong>{entry.title}</strong>
+                  <ChevronRight size={18} aria-hidden="true" />
+                </span>
+                <span
+                  className="community-deck-info"
+                  id={`deck-meta-${entry.source}-${entry.id}`}
+                >
+                  <span>
+                    {entry.jlptLevel && `${entry.jlptLevel} · `}
+                    {type && `${type} · `}
+                    {entry.count} {t("thẻ", "cards")}
+                  </span>
+                  {saved && (
+                    <span className="community-saved">
+                      <Check size={15} strokeWidth={2.5} />
+                      {t("Đã lưu", "Saved")}
+                    </span>
+                  )}
+                </span>
               </button>
-            </article>
-          ))}
+            );
+          })}
         </div>
       )}
       {!selected && entries && (offset > 0 || entries.length > 50) && (
@@ -360,20 +435,22 @@ export function CommunityDecks({
             >
               {t("Học ngay", "Study now")}
             </button>
-            <button
-              type="button"
-              className="ref-outline"
-              disabled={parentBusy}
-              onClick={() => {
-                if (onSave && selectedId) onSave(selectedId);
-                else {
-                  setLoginAction("save");
-                  setShowLogin(true);
-                }
-              }}
-            >
-              {t("Lưu vào thư viện", "Save to library")}
-            </button>
+            {!localOnly && (
+              <button
+                type="button"
+                className="ref-outline"
+                disabled={parentBusy}
+                onClick={() => {
+                  if (onSave && selectedId) onSave(selectedId);
+                  else {
+                    setLoginAction("save");
+                    setShowLogin(true);
+                  }
+                }}
+              >
+                {t("Lưu vào thư viện", "Save to library")}
+              </button>
+            )}
             {selectedSource === "community" && (
               <button
                 type="button"

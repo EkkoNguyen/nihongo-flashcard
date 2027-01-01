@@ -19,3 +19,14 @@ describe("account email templates", () => {
     },
   );
 });
+
+it("renders both activation proofs in the email", () => {
+  const url = "https://example.test/activate#activate=sample";
+  const message = authEmail("verify", url, "012340");
+  for (const body of [message.text, message.html]) {
+    expect(body).toContain("012340");
+    expect(body).toContain(url);
+    expect(body).toContain("10 phút");
+    expect(body).toContain("24 giờ");
+  }
+});

@@ -1,3 +1,4 @@
+import { activateAccount } from "./activation.js";
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { captureUi } from "./ui-capture.js";
@@ -15,6 +16,7 @@ test("publish, study as guest and save an independent community copy", async ({
       .fill("test-password-123");
     await page.getByLabel("Xác nhận mật khẩu").fill("test-password-123");
     await page.getByRole("button", { name: "Tạo tài khoản" }).click();
+    await activateAccount(page);
   };
   await page.goto("/");
   await page
@@ -122,6 +124,14 @@ test("publish, study as guest and save an independent community copy", async ({
   await expect(page.getByText("Tổng lượt đã lưu").locator("..")).toContainText(
     "1",
   );
+  await page.reload();
+  await page.getByRole("button", { name: "Khám phá", exact: true }).click();
+  const saved = page.getByRole("button", { name: `Xem bộ thẻ ${title}` });
+  await expect(saved).toContainText("Đã lưu");
+  await expect(
+    page.locator(".community-deck-card").filter({ hasText: "Đã lưu" }),
+  ).toHaveCount(1);
+  await captureUi(page, testInfo, "saved-community-deck", { fullPage: true });
 });
 
 test("community preview lets a guest browse a longer deck before saving", async ({
@@ -212,10 +222,22 @@ test("discover combines and distinguishes system and community decks with the sa
   await captureUi(page, testInfo, "unified-discovery", {
     fullPage: true,
   });
-  await page.getByLabel("Nguồn bộ thẻ").selectOption("system");
-  await page
-    .getByRole("button", { name: "Xem bộ thẻ Từ vựng cơ bản N5" })
-    .click();
+  const source = page.getByLabel("Nguồn bộ thẻ");
+  await source.click();
+  await expect(page.locator("select:open")).toHaveCount(1);
+  await captureUi(page, testInfo, "discovery-source-menu");
+  await page.keyboard.press("Escape");
+  await expect(source).toHaveValue("all");
+  await expect(page.locator("select:open")).toHaveCount(0);
+  await source.click();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(source).toHaveValue("system");
+  const deck = page.getByRole("button", {
+    name: "Xem bộ thẻ Từ vựng cơ bản N5",
+  });
+  await expect(deck).toContainText("Oboe Journey");
+  await deck.click({ position: { x: 12, y: 12 } });
   await expect(page.locator(".community-preview-card").first()).toContainText(
     "trường học",
   );
@@ -256,6 +278,7 @@ test("discover combines and distinguishes system and community decks with the sa
   await page.getByLabel("Mật khẩu", { exact: true }).fill("test-password-123");
   await page.getByLabel("Xác nhận mật khẩu").fill("test-password-123");
   await page.getByRole("button", { name: "Tạo tài khoản" }).click();
+  await activateAccount(page);
   await expect(page.getByText("学校", { exact: true })).toBeVisible();
   await expect(page.getByText("mèo cộng đồng", { exact: true })).toHaveCount(0);
 });

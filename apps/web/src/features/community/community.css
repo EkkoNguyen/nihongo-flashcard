@@ -77,52 +77,95 @@
 }
 .community-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 285px), 1fr));
   gap: 16px;
 }
 .community-deck-card {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  align-items: center;
   gap: 10px;
-  padding: 20px;
+  padding: 16px;
+  text-align: left;
+  color: #1558d6;
+  cursor: pointer;
   border: 1px solid #c6d9f3;
   border-radius: 16px;
   background: #fff;
   min-width: 0;
 }
+.community-deck-card[data-saved="true"] {
+  border-color: #52baaa;
+  background: #f0fcf8;
+}
+.community-deck-header,
+.community-deck-title,
+.community-deck-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.community-deck-title svg,
+.deck-source svg {
+  flex: none;
+}
 .community-deck-icon {
   display: grid;
+  flex: none;
   place-items: center;
-  width: 48px;
-  height: 48px;
+  width: 40px;
+  height: 40px;
   color: #1558d6;
   border-radius: 12px;
   background: #e7f2ff;
 }
 .deck-source {
-  align-self: flex-start;
-  padding: 4px 9px;
-  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
   color: #0751a9;
-  background: #e7f2ff;
-  font-size: 12px;
-  font-weight: 700;
+  font:
+    500 13px/1.45 "Inter Variable",
+    sans-serif;
+}
+.deck-source span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .deck-source-community {
-  color: #006b59;
-  background: #def5ed;
+  color: #405579;
 }
-.community-deck-card h3 {
-  margin: 0;
+.community-deck-card:enabled:hover,
+.community-deck-card:focus-visible {
+  border-color: #1558d6;
+  box-shadow: 0 3px 12px #1249b814;
+}
+.community-deck-info {
+  flex-wrap: wrap;
+  font:
+    400 14px/1.4 "Inter Variable",
+    sans-serif;
+  color: #405579;
   overflow-wrap: anywhere;
 }
-.community-deck-card p {
-  color: #405579;
-  margin: 0 0 8px;
-  flex: 1;
+.community-saved {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #00695a;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
 }
-.community-deck-card button {
-  width: 100%;
+.community-deck-title strong {
+  color: #14233d;
+  overflow-wrap: anywhere;
+  font: 700 17px/1.35 var(--design-title);
 }
 .community-page .community-preview {
   background: #fff;

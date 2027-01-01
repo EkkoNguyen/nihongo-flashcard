@@ -5,7 +5,7 @@ import tempfile
 import unittest
 import zlib
 
-from verify import VerificationError, allowed_source, audit_ui, verify_png
+from verify import SECRET, VerificationError, allowed_source, audit_ui, verify_png
 
 
 def png():
@@ -89,6 +89,19 @@ class EvidenceTests(unittest.TestCase):
 
 
 class SourceScopeTests(unittest.TestCase):
+    def test_cloudflare_and_compose_material(self):
+        for name in ("compose.yaml", "apps/web/wrangler.json", ".github/workflows/ci.yml"):
+            self.assertTrue(allowed_source(name), name)
+        for name in ("apps/web/.dev.vars.preview", "apps/web/.WRANGLER/state/db",
+                     "apps/web/.ENV.local", "apps/web/dist/cloudflare-guest/index.html"):
+            self.assertFalse(allowed_source(name), name)
+
+    def test_credentials_are_rejected_but_indirect_references_are_allowed(self):
+        self.assertRegex(b'CLOUDFLARE_API_TOKEN="' + b'a' * 40 + b'"', SECRET)
+        self.assertRegex(b'mongodb+srv://' + b'user:password@cluster/', SECRET)
+        self.assertNotRegex(b'CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}', SECRET)
+        self.assertNotRegex(b'mongodb://127.0.0.1:27017', SECRET)
+
     def test_includes_application_assets_and_excludes_local_material(self):
         for name in (".env.example", "apps/web/public/favicon.png", "e2e/ui-coverage.json"):
             self.assertTrue(allowed_source(name), name)

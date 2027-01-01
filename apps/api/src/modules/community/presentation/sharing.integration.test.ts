@@ -4,7 +4,7 @@ import { describeApi, useTestApp } from "../../../testing/useTestApp.js";
 describeApi("sharing API", () => {
   const fixture = useTestApp();
   it("copies a base deck into the signed-in learner's private library", async () => {
-    const signup = await fixture.app.inject({
+    const signup = await fixture.register({
       method: "POST",
       url: "/api/auth/sign-up/email",
       headers: { origin: "http://localhost:5173" },
@@ -30,6 +30,15 @@ describeApi("sharing API", () => {
     });
     expect(copied.statusCode).toBe(201);
     const deckId = copied.json().id as string;
+    expect(copied.json().copiedFrom).toBe("n5");
+    const library = await fixture.app.inject({
+      method: "GET",
+      url: "/api/decks",
+      headers: { cookie },
+    });
+    expect(library.json()).toContainEqual(
+      expect.objectContaining({ id: deckId, copiedFrom: "n5" }),
+    );
     const result = await fixture.app.inject({
       method: "GET",
       url: `/api/decks/${deckId}/cards`,
@@ -65,7 +74,7 @@ describeApi("sharing API", () => {
 
   it("accepts authenticated community reports and lets operators resolve them", async () => {
     const register = async (email: string) => {
-      const response = await fixture.app.inject({
+      const response = await fixture.register({
         method: "POST",
         url: "/api/auth/sign-up/email",
         headers: { origin: "http://localhost:5173" },
@@ -177,7 +186,7 @@ describeApi("sharing API", () => {
   it("publishes explicitly and copies a public deck independently", async () => {
     const headers = { origin: "http://localhost:5173" };
     const register = async (email: string) => {
-      const result = await fixture.app.inject({
+      const result = await fixture.register({
         method: "POST",
         url: "/api/auth/sign-up/email",
         headers,
@@ -306,7 +315,19 @@ describeApi("sharing API", () => {
     expect(copied.statusCode).toBe(201);
     expect(copied.json().visibility).toBe("private");
     expect(copied.json().jlptLevel).toBe("N5");
+    expect(copied.json().copiedFrom).toBe(`community:${deckId}`);
     const copyId = copied.json().id as string;
+    const library = await fixture.app.inject({
+      method: "GET",
+      url: "/api/decks",
+      headers: { cookie: other },
+    });
+    expect(library.json()).toContainEqual(
+      expect.objectContaining({
+        id: copyId,
+        copiedFrom: `community:${deckId}`,
+      }),
+    );
     await fixture.app.inject({
       method: "PATCH",
       url: `/api/decks/${deckId}/cards/${card.json().id}`,

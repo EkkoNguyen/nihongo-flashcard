@@ -12,6 +12,7 @@ export function registerDecksRoutes(
 ) {
   const decks = db.collection<DeckDocument>("decks");
   const cards = db.collection<CardDocument>("cards");
+  const copies = db.collection("deckCopies");
   routes.get("/api/decks", async (request) => {
     const items = await decks
       .find({ ownerId: request.userId })
@@ -30,8 +31,25 @@ export function registerDecksRoutes(
       ])
       .toArray();
     const byDeck = new Map(summary.map((item) => [item._id, item]));
+    const origins = await copies
+      .find(
+        { userId: request.userId },
+        {
+          projection: { destinationDeckId: 1, sourceDeckId: 1, sourceKind: 1 },
+        },
+      )
+      .toArray();
+    const sources = new Map(
+      origins.map((copy) => [
+        copy.destinationDeckId,
+        copy.sourceKind === "system"
+          ? copy.sourceDeckId
+          : `community:${copy.sourceDeckId}`,
+      ]),
+    );
     return items.map((deck) => ({
       ...deckView(deck),
+      copiedFrom: sources.get(deck._id),
       cardTypes: byDeck.get(deck._id)?.cardTypes ?? [],
       cardCount: byDeck.get(deck._id)?.cardCount ?? 0,
     }));
@@ -84,6 +102,10 @@ export function registerDecksRoutes(
       });
       if (!result.deletedCount)
         return reply.status(404).send({ error: "NOT_FOUND" });
+      await copies.deleteMany({
+        userId: request.userId,
+        destinationDeckId: request.params.deckId,
+      });
       const ownedCards = await cards
         .find({ deckId: request.params.deckId, ownerId: request.userId })
         .toArray();

@@ -1,3 +1,4 @@
+import { useLayoutEffect } from "react";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -46,6 +47,15 @@ export function GuestStudy(props: StudyProps) {
     changeMode,
     audio,
   } = session;
+  // The deck list and study view share the window's scroll position on mobile.
+  useLayoutEffect(() => {
+    if (session.guestProgress) window.scrollTo({ top: 0, behavior: "instant" });
+  }, [session.guestProgress, mode]);
+  const guestWarning = session.guestWarning && (
+    <p role="alert" className="error">
+      {session.guestWarning}
+    </p>
+  );
   if (!mode)
     return (
       <ModePicker
@@ -54,6 +64,8 @@ export function GuestStudy(props: StudyProps) {
         onBack={props.onBack}
         onRate={onRate}
         remoteSession={remoteSession}
+        onLink={props.onLink}
+        pendingActivation={props.pendingActivation}
       />
     );
   const { japaneseVoice, rate, setRate } = audio;
@@ -62,6 +74,7 @@ export function GuestStudy(props: StudyProps) {
     return (
       <section className="reference-study">
         <div className="reference-panel study-finish">
+          {guestWarning}
           <CheckCircle2 size={44} />
           <h1>
             {studyCards.length === 0 && !finishedRemotely
@@ -120,14 +133,19 @@ export function GuestStudy(props: StudyProps) {
           if (
             !resumeKey &&
             !window.confirm(
-              t(
-                "Chọn chế độ khác sẽ kết thúc lượt học thử hiện tại. Tiếp tục?",
-                "Choosing another mode will end this practice session. Continue?",
-              ),
+              session.guestProgress
+                ? t(
+                    "Chuyển sang chế độ khác sẽ thay thế phiên này khi bạn bắt đầu học. Tiếp tục?",
+                    "Starting another mode will replace this session. Continue?",
+                  )
+                : t(
+                    "Chọn chế độ khác sẽ kết thúc lượt học thử hiện tại. Tiếp tục?",
+                    "Choosing another mode will end this practice session. Continue?",
+                  ),
             )
           )
             return;
-          changeMode();
+          changeMode(true);
         }}
       >
         <ArrowLeft size={18} /> {t("Chọn chế độ khác", "Choose another mode")}
@@ -149,7 +167,8 @@ export function GuestStudy(props: StudyProps) {
           <X size={18} /> {t("Thoát", "Exit")}
         </button>
       </div>
-      {!onRate && (
+      {guestWarning}
+      {!onRate && !session.guestProgress && (
         <p className="practice-notice">
           {t(
             "Đang học thử: tiến độ và lịch ôn không được lưu.",
@@ -161,11 +180,14 @@ export function GuestStudy(props: StudyProps) {
         <div className="study-workspace-main">
           <div className="study-progress">
             <span>
-              {index + 1} / {studyCards.length}
+              {session.offset + index + 1} /{" "}
+              {session.offset + studyCards.length}
             </span>
             <div>
               <i
-                style={{ width: `${((index + 1) / studyCards.length) * 100}%` }}
+                style={{
+                  width: `${((session.offset + index + 1) / (session.offset + studyCards.length)) * 100}%`,
+                }}
               />
             </div>
           </div>
@@ -428,7 +450,7 @@ export function GuestStudy(props: StudyProps) {
                         {card.notes}
                       </p>
                     )}
-                    {storageError && (
+                    {storageError && !session.guestProgress && (
                       <p role="alert" className="error">
                         {remoteSession
                           ? t(
@@ -499,7 +521,11 @@ export function GuestStudy(props: StudyProps) {
                         )}
                       </div>
                     ) : (
-                      <button className="ref-primary full" onClick={next}>
+                      <button
+                        className="ref-primary full"
+                        disabled={savingReview}
+                        onClick={() => void next()}
+                      >
                         {t("Thẻ tiếp theo", "Next card")}
                       </button>
                     )}

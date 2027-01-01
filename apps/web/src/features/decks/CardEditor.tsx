@@ -170,7 +170,12 @@ export function CardEditor({
         aria-modal="true"
         aria-labelledby="card-form-title"
         onKeyDown={(event) => {
-          if (event.key === "Escape" && !busy) onClose();
+          if (
+            event.key === "Escape" &&
+            !busy &&
+            !event.currentTarget.querySelector("select:where(:open)")
+          )
+            onClose();
         }}
       >
         <h2 id="card-form-title">

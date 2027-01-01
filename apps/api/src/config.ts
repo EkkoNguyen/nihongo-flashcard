@@ -40,6 +40,7 @@ const envSchema = z.object({
   BETTER_AUTH_SECRET: z.string().min(32).optional(),
   BETTER_AUTH_URL: z.string().url().default("http://localhost:3000"),
   EMAIL_PROVIDER: z.enum(["resend", "brevo"]).default("resend"),
+  REMINDERS_ENABLED: z.enum(["0", "1"]).optional(),
   BREVO_FROM: z.string().optional(),
   BREVO_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().optional(),

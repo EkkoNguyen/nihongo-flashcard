@@ -20,6 +20,8 @@ export type VocabularyInput = {
 
 export type Deck = DeckInput & {
   id: string;
+  /** Library source key, using the same namespace as copyPath. */
+  copiedFrom?: string;
   visibility?: "private" | "public";
   showAuthor?: boolean;
   cardTypes?: CardType[];

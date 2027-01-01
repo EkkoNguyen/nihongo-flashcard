@@ -57,6 +57,14 @@ The Python verification runner uses isolated local test databases and runs brows
 
 Do not put credentials in `.env.example`; keep local secrets in the ignored `.env` file.
 
+## Hosted accounts
+
+The connected Worker serves the SPA and forwards same-origin API requests to the fixed Render service. Keep the Worker hostname stable so browser-only guest progress remains available. Configure Render with the same HTTPS origin in `WEB_ORIGIN` and `BETTER_AUTH_URL`, a dedicated MongoDB database, and independent `BETTER_AUTH_SECRET` and `OBOE_ORIGIN_SECRET` values. Store only the latter as an encrypted Worker secret. Never put either in Vite configuration. Apply the initial product schema separately before bringing up a new database. Startup ensures the activation collection and its expiry and unique indexes.
+
+Set `EMAIL_PROVIDER=brevo`, `BREVO_FROM` and `BREVO_API_KEY` on Render for transactional email. Check outbound IP authorization and the startup sandbox status before testing with users. The sandbox never measures inbox delivery. Production reminders require explicit opt-in through `REMINDERS_ENABLED=1`. Sample activation messages are restricted to isolated loopback test environments.
+
+Run `pnpm verify:local` and `pnpm cf:connected:check`. Release the verified API revision first, check `/ready`, then run `pnpm cf:deploy` with the Worker secret configured. Confirm anonymous sessions and private route protection on the Worker URL. Use `pnpm cf:guest:deploy` only for an intentional guest-only rollback. Both modes publish to the same hostname.
+
 ## Git hooks
 
 pnpm install enables Husky. Before each commit, Prettier formats staged files and ESLint checks staged JavaScript and TypeScript. Before a push, the local verification gate runs static checks, MongoDB-backed tests, build, formatting and Playwright; it needs local MongoDB and Chromium. Use Conventional Commits, for example `feat(web): add deck editor`.

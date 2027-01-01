@@ -1,3 +1,4 @@
+import { activateAccount } from "./activation.js";
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { captureUi } from "./ui-capture.js";
@@ -33,6 +34,7 @@ test("resume the same session on another device without replaying reviewed cards
     await a.getByLabel("Mật khẩu", { exact: true }).fill("test-password-123");
     await a.getByLabel("Xác nhận mật khẩu").fill("test-password-123");
     await a.getByRole("button", { name: "Tạo tài khoản" }).click();
+    await activateAccount(a);
     await a.getByRole("button", { name: "Tạo bộ thẻ" }).first().click();
     await a.getByLabel("Tên bộ thẻ").fill("Ôn hai thiết bị");
     await a.getByRole("button", { name: "Lưu bộ thẻ" }).click();

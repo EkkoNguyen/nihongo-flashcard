@@ -5,7 +5,7 @@ describeApi("reviews API", () => {
   const fixture = useTestApp();
   it("builds a capped plan from enabled owned decks and prioritizes due units", async () => {
     const origin = { origin: "http://localhost:5173" };
-    const signup = await fixture.app.inject({
+    const signup = await fixture.register({
       method: "POST",
       url: "/api/auth/sign-up/email",
       headers: origin,
@@ -117,7 +117,7 @@ describeApi("reviews API", () => {
 
   it("archives long review histories without losing or duplicating events", async () => {
     const headers = { origin: "http://localhost:5173" };
-    const signup = await fixture.app.inject({
+    const signup = await fixture.register({
       method: "POST",
       url: "/api/auth/sign-up/email",
       headers,
@@ -215,7 +215,7 @@ describeApi("reviews API", () => {
   it("saves scoped FSRS reviews idempotently and protects ownership", async () => {
     const headers = { origin: "http://localhost:5173" };
     const register = async (email: string) => {
-      const response = await fixture.app.inject({
+      const response = await fixture.register({
         method: "POST",
         url: "/api/auth/sign-up/email",
         headers,
