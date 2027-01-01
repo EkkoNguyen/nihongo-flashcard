@@ -18,8 +18,8 @@ export async function request<T>(
   } catch {
     throw new Error(
       en
-        ? "Could not connect to the server. Check the API."
-        : "Không kết nối được máy chủ. Hãy kiểm tra API.",
+        ? "Could not connect. Check your connection and try again."
+        : "Chưa kết nối được máy chủ. Hãy kiểm tra mạng và thử lại.",
     );
   }
   if (!response.ok) {
@@ -34,18 +34,36 @@ export async function request<T>(
     const authError =
       path === "/api/auth/sign-in/email" ||
       path === "/api/auth/sign-up/email" ||
-      path.startsWith("/api/activation/")
+      path.startsWith("/api/activation/") ||
+      path === "/api/study/guest-transfer"
         ? ((await response.json().catch(() => null)) as {
             code?: string;
             error?: string;
             retryAt?: string;
           } | null)
         : null;
-    const activationError = authError?.code ?? authError?.error;
+    const activationError =
+      authError?.code ??
+      authError?.error ??
+      ([502, 503, 504].includes(response.status)
+        ? "SERVICE_UNAVAILABLE"
+        : undefined);
     const messages: Record<string, [string, string]> = {
+      SERVICE_UNAVAILABLE: [
+        "Máy chủ tạm thời chưa sẵn sàng. Hãy thử lại sau ít phút.",
+        "The server is temporarily unavailable. Try again in a moment.",
+      ],
       EMAIL_NOT_VERIFIED: [
         "Tài khoản cũ chưa kích hoạt. Kiểm tra hộp thư hoặc liên hệ hỗ trợ.",
         "Legacy account pending activation. Check your inbox or contact support.",
+      ],
+      ACCOUNT_CHANGED: [
+        "Tài khoản đã thay đổi. Hãy tải lại trang.",
+        "Your account changed. Reload the page.",
+      ],
+      TRANSFER_BUSY: [
+        "Tiến độ đang được liên kết ở tab khác. Hãy thử lại.",
+        "Another tab is linking progress. Please retry.",
       ],
       MAIL_UNAVAILABLE: [
         "Chưa thể gửi email kích hoạt. Hãy thử lại sau.",

@@ -1,10 +1,11 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { LinkFrame, LinkSummary } from "./LinkFrame.js";
 import { useLocale } from "../../locale.js";
 import { Eye, EyeOff } from "lucide-react";
 
 type Props = {
   linking?: boolean;
+  retryUntil?: string;
   name: string;
   email: string;
   password: string;
@@ -20,6 +21,7 @@ type Props = {
 
 export function RegisterPage({
   linking,
+  retryUntil,
   name,
   email,
   password,
@@ -39,7 +41,22 @@ export function RegisterPage({
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmation, setShowConfirmation] = useState(false);
   const mismatch = attempted && password !== confirmation;
+  const [now, tick] = useState(Date.now);
+  const wait = retryUntil
+    ? Math.max(0, Math.ceil((Date.parse(retryUntil) - now) / 1000))
+    : 0;
+  const waiting = wait > 0;
+  useEffect(() => {
+    if (!waiting) return;
+    tick(Date.now());
+    const interval = setInterval(() => tick(Date.now()), 1000);
+    return () => clearInterval(interval);
+  }, [waiting, retryUntil]);
   const submit = (event: FormEvent) => {
+    if (waiting) {
+      event.preventDefault();
+      return;
+    }
     if (password !== confirmation) {
       event.preventDefault();
       setAttempted(true);
@@ -84,6 +101,12 @@ export function RegisterPage({
             {t("Tiếp tục", "Continue")}
           </button>
         </form>
+        <button type="button" className="ref-outline full" onClick={onLogin}>
+          {t(
+            "Đăng nhập bằng tài khoản đã có",
+            "Sign in to an existing account",
+          )}
+        </button>
         <button type="button" className="ref-link" onClick={onGuest}>
           {t("Tiếp tục với tư cách khách", "Continue as a guest")}
         </button>
@@ -204,12 +227,14 @@ export function RegisterPage({
               {t("Quay lại", "Back")}
             </button>
           )}
-          <button className="ref-primary full" disabled={busy}>
-            {busy
-              ? t("Đang xử lý…", "Working…")
-              : linking
-                ? t("Gửi mã kích hoạt", "Send activation code")
-                : t("Tạo tài khoản", "Create account")}
+          <button className="ref-primary full" disabled={busy || waiting}>
+            {waiting
+              ? t("Thử lại sau " + wait + " giây", "Retry in " + wait + "s")
+              : busy
+                ? t("Đang xử lý…", "Working…")
+                : linking
+                  ? t("Gửi mã kích hoạt", "Send activation code")
+                  : t("Tạo tài khoản", "Create account")}
           </button>
         </div>
       </form>

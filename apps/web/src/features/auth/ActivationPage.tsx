@@ -55,6 +55,7 @@ export function ActivationPage({
     initial ? Date.parse(initial.now) - Date.now() : 0,
   );
   const [retry, setRetry] = useState<string>();
+  const [reload, refresh] = useState(0);
   const [loading, setLoading] = useState(!initial);
   const id = intent.id;
   useEffect(() => {
@@ -83,6 +84,8 @@ export function ActivationPage({
   }
   useEffect(() => {
     if (initial) return;
+    setLoading(true);
+    setError("");
     let active = true;
     void request<Pending>("/api/activation/status", "POST", { id })
       .then(
@@ -102,7 +105,7 @@ export function ActivationPage({
     return () => {
       active = false;
     };
-  }, [id, initial, setError]);
+  }, [id, initial, setError, reload]);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
@@ -435,6 +438,15 @@ export function ActivationPage({
           onClick={() => onLeave(true)}
         >
           {t("Đăng nhập", "Sign in")}
+        </button>
+      )}
+      {!loading && !inactive && !data && (
+        <button
+          className="ref-primary full"
+          disabled={busy}
+          onClick={() => refresh((v) => v + 1)}
+        >
+          {t("Thử kết nối lại", "Retry connection")}
         </button>
       )}
       {!loading && (inactive || !data) && (

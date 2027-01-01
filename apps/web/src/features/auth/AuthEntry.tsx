@@ -1,3 +1,4 @@
+import { GuestComparison } from "./GuestComparison.js";
 import { useLocale } from "../../locale.js";
 import { ActivationPage } from "./ActivationPage.js";
 import {
@@ -51,9 +52,11 @@ export function AuthEntry({
   const [intent, setIntent] = useState<Intent | null>(() =>
     expired || authMode === "reset" ? null : restoreIntent(),
   );
+  const [retry, setRetry] = useState<{ email: string; until: string }>();
   const [initial, setInitial] = useState<Pending>();
   const [link, setLink] = useState(activationLink);
   const [stored, setStored] = useState(true);
+  const [comparison, compare] = useState<Session>(null);
   const [linking, setLinking] = useState(false);
   const [preferred, setPreferred] = useState<string>();
   const [showGuest, setShowGuest] = useState(
@@ -102,7 +105,13 @@ export function AuthEntry({
           "/api/auth/sign-up/email",
           "POST",
           { name, email },
-        );
+        ).catch((e: unknown) => {
+          const until = (e as { retryAt?: string }).retryAt;
+          if (until && Number.isFinite(Date.parse(until)))
+            setRetry({ email: email.trim().toLowerCase(), until });
+          throw e;
+        });
+        setRetry(undefined);
         const next = {
           id: pending.id,
           journeyId: sessions[0]?.journeyId,
@@ -118,10 +127,30 @@ export function AuthEntry({
       await request("/api/auth/sign-in/email", "POST", { email, password });
       const currentSession = await request<Session>("/api/auth/get-session");
       setPassword("");
-      if (currentSession?.user.emailVerified)
-        await onAuthenticated(currentSession, pendingDeckId);
+      if (currentSession?.user.emailVerified) {
+        if (linking && !expired) compare(currentSession);
+        else await onAuthenticated(currentSession, pendingDeckId);
+      }
     });
   };
+  if (comparison)
+    return (
+      <GuestComparison
+        account={comparison}
+        preferred={preferred}
+        cancel={() => {
+          compare(null);
+          setLinking(false);
+          setShowGuest(true);
+          setEmail("");
+          setName("");
+          setError("");
+        }}
+        done={async (linked) => {
+          await onAuthenticated(comparison, undefined, linked);
+        }}
+      />
+    );
   if ((authMode === "forgot" || authMode === "reset") && !showGuest)
     return (
       <PasswordRecovery
@@ -156,6 +185,7 @@ export function AuthEntry({
           setAuthMode("sign-up");
         }}
         onLogin={(deckId) => {
+          setLinking(false);
           setError("");
           setAuthMode("sign-in");
           setPendingDeckId(deckId);
@@ -232,7 +262,10 @@ export function AuthEntry({
     password,
     error,
     busy,
-    onEmail: setEmail,
+    onEmail: (value: string) => {
+      setError("");
+      setEmail(value);
+    },
     onPassword: setPassword,
     onSubmit: authenticate,
     onGuest: () => {
@@ -253,10 +286,14 @@ export function AuthEntry({
   ) : (
     <RegisterPage
       {...authProps}
+      retryUntil={
+        retry?.email === email.trim().toLowerCase() ? retry.until : undefined
+      }
       linking={linking}
       name={name}
       onName={setName}
       onLogin={() => {
+        setPassword("");
         setError("");
         setAuthMode("sign-in");
       }}

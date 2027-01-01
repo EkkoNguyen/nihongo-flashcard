@@ -20,6 +20,7 @@ export function useTestApp() {
   let app: FastifyInstance;
   let recoveryUrl = "";
   const media = new Map<string, Buffer>();
+  const failDelivery = new Set<string>();
   const mail = new Map<string, { url: string; code: string }>();
 
   beforeAll(async () => {
@@ -43,6 +44,7 @@ export function useTestApp() {
         },
         undefined,
         async ({ email, url, code }) => {
+          if (failDelivery.has(email)) throw new Error("mail offline");
           mail.set(email, { url, code });
         },
       ),
@@ -76,6 +78,7 @@ export function useTestApp() {
 
   return {
     mail,
+    failDelivery,
     async register(options: {
       method: "POST";
       url: string;

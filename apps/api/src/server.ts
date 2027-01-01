@@ -40,7 +40,7 @@ try {
     config.NODE_ENV === "test" ? undefined : resolveEmailConfig(config);
   if (config.NODE_ENV === "production" && emailConfig?.provider === "brevo") {
     void checkBrevoSandbox(emailConfig)
-      .then((status) => app.log.info({ status }, "Brevo sandbox probe"))
+      .then((result) => app.log.info(result, "Brevo sandbox probe"))
       .catch(() => app.log.warn("Brevo sandbox unreachable"));
   }
   const remindersEnabled =
