@@ -53,7 +53,16 @@ for (const { path, forbidden, allowed } of rules) {
   }
 }
 console.log(`${checked} import boundary checks passed.`);
-const [typed] = await new ESLint().lintText("Promise.resolve(1);", {
+// In CI, single-run inference reads the real file from disk and ignores the
+// input passed to lintText. Only the in-memory regression probe needs overlays.
+const probe = new ESLint({
+  overrideConfig: {
+    languageOptions: {
+      parserOptions: { disallowAutomaticSingleRunInference: true },
+    },
+  },
+});
+const [typed] = await probe.lintText("Promise.resolve(1);", {
   filePath: "e2e/journey.spec.ts",
 });
 assert.deepEqual(
