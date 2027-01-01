@@ -12,7 +12,12 @@ export const connectMongo = async (
 ): Promise<MongoConnection> => {
   if (!uri) throw new Error("MONGODB_URI is required for database operations.");
 
-  const client = new MongoClient(uri, { serverSelectionTimeoutMS: 5_000 });
+  const client = new MongoClient(uri, {
+    serverSelectionTimeoutMS: 5_000,
+    maxPoolSize: 10,
+    maxIdleTimeMS: 60_000,
+    waitQueueTimeoutMS: 5_000,
+  });
   try {
     await client.connect();
     await client.db(databaseName).command({ ping: 1 });
