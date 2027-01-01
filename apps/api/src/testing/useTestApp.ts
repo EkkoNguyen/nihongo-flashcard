@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe } from "vitest";
 import { MongoClient } from "mongodb";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 
 const mongoUri = process.env.MVP_TEST_MONGODB_URI;
 if (
@@ -81,7 +81,7 @@ export function useTestApp() {
       url: string;
       headers: Record<string, string>;
       payload: { name?: string; email: string; password: string };
-    }) {
+    }): Promise<LightMyRequestResponse> {
       const response = await app.inject(options);
       if (response.statusCode !== 202) return response;
       const { email, password } = options.payload;
