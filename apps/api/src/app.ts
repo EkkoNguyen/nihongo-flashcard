@@ -1,5 +1,5 @@
 import { registerQueueRoutes } from "./modules/review/presentation/queues.js";
-import { timingSafeEqual } from "node:crypto";
+import { randomUUID, timingSafeEqual } from "node:crypto";
 import { registerSettingsRoutes } from "./modules/planning/presentation/settings.js";
 import cors from "@fastify/cors";
 import Fastify, { type FastifyInstance } from "fastify";
@@ -36,6 +36,8 @@ export const createApp = async (
   options: AppOptions = {},
 ): Promise<FastifyInstance> => {
   const app = Fastify({
+    requestIdHeader: false,
+    genReqId: () => randomUUID(),
     logger: options.logger ?? config.NODE_ENV !== "test",
     // Authentication URLs can contain single-use tokens.
     logController: new Fastify.LogController({
@@ -51,6 +53,7 @@ export const createApp = async (
       callback(null, origin === allowedWebOrigin ? origin : false);
     },
     credentials: true,
+    exposedHeaders: ["x-request-id"],
     methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
   });
   await app.register(multipart, {
@@ -58,6 +61,7 @@ export const createApp = async (
   });
 
   app.addHook("onRequest", async (request, reply) => {
+    reply.header("x-request-id", request.id);
     if (originSecret) {
       const path = request.routeOptions.url;
       const publicRead =
@@ -133,10 +137,21 @@ export const createApp = async (
     return reply.code(503).send({ status: "unavailable" });
   });
 
+  app.addHook("onResponse", async (request, reply) => {
+    if (reply.statusCode >= 500)
+      request.log.error(
+        {
+          method: request.method,
+          route: request.routeOptions.url,
+          status: reply.statusCode,
+          elapsedMs: Math.round(reply.elapsedTime),
+        },
+        "Request failed",
+      );
+  });
   app.setErrorHandler((error, request, reply) => {
-    if (config.NODE_ENV === "production")
-      request.log.error({ route: request.routeOptions.url }, "Request failed");
-    else request.log.error({ err: error }, "Request failed");
+    if (config.NODE_ENV !== "production")
+      request.log.error({ err: error }, "Request failed");
     const candidateStatus =
       typeof error === "object" && error !== null && "statusCode" in error
         ? error.statusCode

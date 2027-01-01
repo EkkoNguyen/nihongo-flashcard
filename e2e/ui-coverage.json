@@ -1,6 +1,7 @@
 {
   "projects": ["desktop", "mobile"],
   "specs": {
+    "e2e/journey.spec.ts": ["planned-home", "retry-summary"],
     "e2e/account-sessions.spec.ts": [
       "password-revoke",
       "password-keep",
@@ -59,6 +60,10 @@
       "recovery-success",
       "recovery-invalid"
     ],
-    "e2e/resume.spec.ts": ["owned-deck-modes", "resume-notice"]
+    "e2e/resume.spec.ts": [
+      "official-answer",
+      "owned-deck-modes",
+      "resume-notice"
+    ]
   }
 }

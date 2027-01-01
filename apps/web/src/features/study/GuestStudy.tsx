@@ -1,4 +1,4 @@
-import { useLayoutEffect } from "react";
+import { useLayoutEffect, useEffect, useState } from "react";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -7,6 +7,7 @@ import {
   Volume2,
   X,
 } from "lucide-react";
+import { Exercise } from "./Exercise.js";
 import { WritingPad } from "./WritingPad.js";
 import { useLocale } from "../../locale.js";
 
@@ -56,6 +57,66 @@ export function GuestStudy(props: StudyProps) {
       {session.guestWarning}
     </p>
   );
+  const { repeat, finishPractice } = session;
+  const [autoplay, auto] = useState(true);
+  useEffect(() => {
+    if (mode === "listening" && autoplay && card) audio.play(card);
+  }, [mode, index, autoplay]);
+  useEffect(() => {
+    if (!card || !mode) return;
+    const key = (e: KeyboardEvent) => {
+      if (
+        e.defaultPrevented ||
+        e.repeat ||
+        e.altKey ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.isComposing ||
+        savingReview
+      )
+        return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        finish();
+        return;
+      }
+      if (
+        e.target instanceof HTMLElement &&
+        e.target.closest("input,textarea,select,[contenteditable]")
+      )
+        return;
+      if (
+        e.code === "Space" &&
+        !reveal &&
+        (mode === "meaning" || mode === "word") &&
+        !(e.target instanceof HTMLButtonElement)
+      ) {
+        e.preventDefault();
+        setReveal(true);
+      }
+      if (onRate && (reveal || checked) && /^[1-4]$/.test(e.key)) {
+        e.preventDefault();
+        const choice = (["again", "hard", "good", "easy"] as const)[
+          Number(e.key) - 1
+        ];
+        if (!pendingRating || pendingRating === choice) void rateCard(choice);
+      }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  });
+  if (mode && !card && repeat.length && onRate)
+    return (
+      <Exercise
+        deck={deck}
+        subset={repeat}
+        onComplete={finishPractice}
+        mode={mode}
+        exam={false}
+        reinforce
+        onBack={finish}
+      />
+    );
   if (!mode)
     return (
       <ModePicker
@@ -69,7 +130,7 @@ export function GuestStudy(props: StudyProps) {
       />
     );
   const { japaneseVoice, rate, setRate } = audio;
-  const playAudio = () => audio.play(card);
+
   if (!card)
     return (
       <section className="reference-study">
@@ -123,6 +184,7 @@ export function GuestStudy(props: StudyProps) {
         </div>
       </section>
     );
+  const playAudio = () => audio.play(card);
   const isRecall = mode === "meaning" || mode === "word";
   return (
     <section className="reference-study">
@@ -152,9 +214,8 @@ export function GuestStudy(props: StudyProps) {
       </button>
       <div className="study-head">
         <div>
-          <h1>{t("Học với bộ thẻ", "Study deck")}</h1>
+          <h1>{deck.title}</h1>
           <p>
-            {deck.title} ·{" "}
             {selectedMode &&
               t(selectedMode.title, englishModes[selectedMode.id].title)}
           </p>
@@ -162,9 +223,10 @@ export function GuestStudy(props: StudyProps) {
         <button
           className="ref-outline"
           onClick={finish}
+          aria-label={t("Thoát", "Exit")}
           disabled={savingReview}
         >
-          <X size={18} /> {t("Thoát", "Exit")}
+          <X size={18} />
         </button>
       </div>
       {guestWarning}
@@ -229,6 +291,14 @@ export function GuestStudy(props: StudyProps) {
                       <Play size={32} fill="currentColor" />
                     </button>
                     <div className="study-tools">
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={autoplay}
+                          onChange={(e) => auto(e.target.checked)}
+                        />
+                        {t("Tự động phát", "Autoplay")}
+                      </label>
                       <button className="ref-outline" onClick={playAudio}>
                         <RotateCcw size={16} /> {t("Nghe lại", "Play again")}
                       </button>
@@ -402,7 +472,7 @@ export function GuestStudy(props: StudyProps) {
               <div className={isRecall ? "flip-card-back" : undefined}>
                 {(reveal || checked) && (
                   <div className="answer-panel">
-                    {isRecall && (
+                    {isRecall && !onRate && (
                       <p className="recall-answer-label">
                         {t("Đáp án", "Answer")}
                       </p>
@@ -414,10 +484,21 @@ export function GuestStudy(props: StudyProps) {
                           : t("Chưa đúng", "Not quite")}
                       </strong>
                     )}
-                    <p>
-                      {card.japanese}{" "}
-                      {card.reading && <span>· {card.reading}</span>}
-                    </p>
+                    <div className="j-answer">
+                      <b lang="ja">
+                        {card.japanese}
+                        {(japaneseVoice || card.audioUrl) && (
+                          <button
+                            type="button"
+                            aria-label={t("Nghe phát âm", "Play audio")}
+                            onClick={playAudio}
+                          >
+                            <Volume2 size={18} />
+                          </button>
+                        )}
+                      </b>
+                      {card.reading && <span lang="ja">{card.reading}</span>}
+                    </div>
                     <h2>{card.meaning}</h2>
                     {card.imageUrl && (
                       <img
@@ -432,17 +513,11 @@ export function GuestStudy(props: StudyProps) {
                     {mode === "grammar" && (
                       <p>{card.cloze?.replace(/\{\{([^{}]+)\}\}/, "$1")}</p>
                     )}
-                    {card.example && (
-                      <p>
-                        <strong>{t("Ví dụ: ", "Example: ")}</strong>
-                        {card.example}
-                      </p>
-                    )}
-                    {card.translation && (
-                      <p>
-                        <strong>{t("Dịch: ", "Translation: ")}</strong>
-                        {card.translation}
-                      </p>
+                    {(card.example || card.translation) && (
+                      <div className="j-example">
+                        {card.example && <p lang="ja">{card.example}</p>}
+                        {card.translation && <p>{card.translation}</p>}
+                      </div>
                     )}
                     {card.notes && (
                       <p>
@@ -463,64 +538,7 @@ export function GuestStudy(props: StudyProps) {
                             )}
                       </p>
                     )}
-                    {onRate ? (
-                      <div
-                        className="review-ratings"
-                        aria-label={t(
-                          "Đánh giá mức độ ghi nhớ",
-                          "Rate your recall",
-                        )}
-                      >
-                        <p>
-                          {t("Đánh giá mức độ ghi nhớ", "Rate your recall")}
-                        </p>
-                        {pendingRating && (
-                          <p>
-                            {t(
-                              "Hãy chọn lại mức đã gửi:",
-                              "Choose the same rating again:",
-                            )}{" "}
-                            {
-                              (
-                                {
-                                  again: t("Học lại", "Again"),
-                                  hard: t("Khó", "Hard"),
-                                  good: t("Tốt", "Good"),
-                                  easy: t("Dễ", "Easy"),
-                                } as const
-                              )[pendingRating]
-                            }
-                            .
-                          </p>
-                        )}
-                        {(
-                          [
-                            ["again", t("Học lại", "Again")],
-                            ["hard", t("Khó", "Hard")],
-                            ["good", t("Tốt", "Good")],
-                            ["easy", t("Dễ", "Easy")],
-                          ] as const
-                        ).map(([rating, label]) => (
-                          <button
-                            type="button"
-                            className={`ref-outline rating-${rating}`}
-                            key={rating}
-                            disabled={
-                              savingReview ||
-                              Boolean(pendingRating && pendingRating !== rating)
-                            }
-                            onClick={() => void rateCard(rating)}
-                          >
-                            {label}
-                          </button>
-                        ))}
-                        {error && (
-                          <p role="alert" className="error">
-                            {error}
-                          </p>
-                        )}
-                      </div>
-                    ) : (
+                    {!onRate && (
                       <button
                         className="ref-primary full"
                         disabled={savingReview}
@@ -534,6 +552,59 @@ export function GuestStudy(props: StudyProps) {
               </div>
             </div>
           </div>
+          {onRate && (reveal || checked) && (
+            <div
+              className="review-ratings"
+              aria-label={t("Đánh giá mức độ ghi nhớ", "Rate your recall")}
+            >
+              <p>{t("Đánh giá mức độ ghi nhớ", "Rate your recall")}</p>
+              {pendingRating && (
+                <p>
+                  {t(
+                    "Hãy chọn lại mức đã gửi:",
+                    "Choose the same rating again:",
+                  )}{" "}
+                  {
+                    (
+                      {
+                        again: t("Học lại", "Again"),
+                        hard: t("Khó", "Hard"),
+                        good: t("Tốt", "Good"),
+                        easy: t("Dễ", "Easy"),
+                      } as const
+                    )[pendingRating]
+                  }
+                  .
+                </p>
+              )}
+              {(
+                [
+                  ["again", t("Học lại", "Again")],
+                  ["hard", t("Khó", "Hard")],
+                  ["good", t("Tốt", "Good")],
+                  ["easy", t("Dễ", "Easy")],
+                ] as const
+              ).map(([rating, label], i) => (
+                <button
+                  type="button"
+                  className={`ref-outline rating-${rating}`}
+                  key={rating}
+                  disabled={
+                    savingReview ||
+                    Boolean(pendingRating && pendingRating !== rating)
+                  }
+                  onClick={() => void rateCard(rating)}
+                >
+                  <kbd aria-hidden="true">{i + 1}</kbd> {label}
+                </button>
+              ))}
+              {error && (
+                <p role="alert" className="error">
+                  {error}
+                </p>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </section>

@@ -8,6 +8,7 @@ export function buildStudyQuestion(
   mode: Mode | null,
   choiceSeed: number,
   answer: string,
+  reverse = false,
 ) {
   const distinctMeanings = [...new Set(deck.cards.map((item) => item.meaning))];
   const choicePosition =
@@ -15,10 +16,20 @@ export function buildStudyQuestion(
       (hash, char) => Math.imul(hash ^ char.charCodeAt(0), 16777619),
       choiceSeed,
     ) >>> 0;
+  const distractors = reverse
+    ? [
+        ...new Set(
+          deck.cards
+            .filter((item) => item.meaning !== card?.meaning)
+            .map((item) => item.japanese),
+        ),
+      ]
+    : distinctMeanings;
+  const target = reverse ? card?.japanese : card?.meaning;
   const choices = card
-    ? distinctMeanings.filter((meaning) => meaning !== card.meaning).slice(0, 3)
+    ? distractors.filter((meaning) => meaning !== target).slice(0, 3)
     : [];
-  if (card) choices.splice(choicePosition % 4, 0, card.meaning);
+  if (target) choices.splice(choicePosition % (choices.length + 1), 0, target);
 
   const clozeAnswer = card?.cloze?.match(/\{\{([^{}]+)\}\}/)?.[1].trim() ?? "";
   const grammarChoices =
@@ -54,7 +65,7 @@ export function buildStudyQuestion(
               (value) =>
                 value?.normalize("NFKC") === answer.trim().normalize("NFKC"),
             )
-          : card?.meaning === answer;
+          : target === answer;
 
   return { choices, grammarChoices, kanjiChoices, correct, distinctMeanings };
 }

@@ -264,7 +264,10 @@ test("guests can browse and study without signing in", async ({
   await expect(
     page.getByRole("heading", { name: "Chọn chế độ học" }),
   ).toHaveCount(0);
-  await expect(page.getByText("Từ vựng cơ bản N5 · Nhớ nghĩa")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Từ vựng cơ bản N5" }),
+  ).toBeVisible();
+  await expect(page.getByText("Nhớ nghĩa", { exact: true })).toBeVisible();
   await expect(page.getByText("trường học", { exact: true })).toBeHidden();
   await page.getByRole("button", { name: /Lật thẻ/ }).click();
   await expect(page.locator(".flip-card-inner")).toHaveClass(/is-flipped/);
@@ -337,21 +340,30 @@ test("opening the library as a guest does not silently copy a starter deck", asy
   await page.getByLabel("Xác nhận mật khẩu").fill("test-password-123");
   await page.getByRole("button", { name: "Tạo tài khoản" }).click();
   await activateAccount(page);
+  await page
+    .getByRole("navigation")
+    .getByRole("button", { name: "Thư viện", exact: true })
+    .click();
   await expect(
     page.getByRole("heading", { name: "Bộ thẻ của tôi" }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: "Tạo bộ thẻ đầu tiên" }),
-  ).toBeVisible();
+  await expect(page.getByText(/Tạo bộ thẻ đầu tiên/)).toBeVisible();
 });
 
 test("listening mode is available with a Japanese voice", async ({
   page,
 }, testInfo) => {
   await page.addInitScript(() => {
+    Object.defineProperty(window, "SpeechSynthesisUtterance", {
+      configurable: true,
+      value: class {},
+    });
     Object.defineProperty(window, "speechSynthesis", {
       configurable: true,
       value: {
+        speak: () => {
+          document.documentElement.dataset.spoken = "yes";
+        },
         getVoices: () => [{ lang: "ja-JP", name: "Test voice" }],
         addEventListener: () => {},
         removeEventListener: () => {},
@@ -369,6 +381,7 @@ test("listening mode is available with a Japanese voice", async ({
     page.getByRole("heading", { name: "Nghe và chọn nghĩa đúng" }),
   ).toBeVisible();
   await expect(page.getByText("学校", { exact: true })).toBeHidden();
+  await expect(page.locator("html")).toHaveAttribute("data-spoken", "yes");
   await captureUi(page, testInfo, "study-listening", {
     fullPage: true,
   });
@@ -472,14 +485,12 @@ test("guest links by code after reload and resumes the exact card", async ({
       .getByLabel("Mật khẩu", { exact: true })
       .fill("test-password-123");
     await other.getByRole("button", { name: "Đăng nhập", exact: true }).click();
-    // A fresh device starts in the library. Open the imported deck first.
     await expect(
-      other.getByRole("button", { name: "Tạo bộ thẻ" }).first(),
+      other.getByRole("heading", { name: "Kế hoạch hôm nay" }),
     ).toBeVisible();
-    await other.getByRole("button", { name: "Học ngay", exact: true }).click();
     await other
-      .getByRole("button", { name: "Tiếp tục phiên học" })
-      .click({ timeout: 8000 });
+      .getByRole("button", { name: "Tiếp tục học", exact: true })
+      .click();
     await expect(other.getByText("2 / 32", { exact: true })).toBeVisible();
     await expect(
       other.getByRole("button", { name: /水 · Lật thẻ/ }),
@@ -510,7 +521,7 @@ test("guest links using the email link with explicit confirmation", async ({
     page.getByRole("button", { name: "Tiếp tục phiên học" }),
   ).toBeVisible();
   await expect(
-    original.getByRole("heading", { name: "Bộ thẻ của tôi" }),
+    original.getByRole("heading", { name: "Kế hoạch hôm nay" }),
   ).toBeVisible();
   await expect(
     original.getByRole("heading", { name: "Kích hoạt tài khoản" }),

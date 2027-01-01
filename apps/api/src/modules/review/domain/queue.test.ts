@@ -21,6 +21,29 @@ const input = {
   extra: false,
 };
 describe("deck queue", () => {
+  it("separates new and due cards without bringing future reviews forward", () => {
+    expect(buildDeckQueue({ ...input, scope: "fresh" })).toEqual(["fresh"]);
+    expect(buildDeckQueue({ ...input, scope: "due" })).toEqual(["late", "now"]);
+    expect(
+      buildDeckQueue({
+        ...input,
+        scope: "fresh",
+        preferences: { ...preferences, newLimit: 0 },
+      }),
+    ).toEqual([]);
+  });
+  it("never allocates fresh cards from archives and honors the owner's review choice", () => {
+    const plan = (keepReviews: boolean) =>
+      buildStudyPlan(
+        [{ _id: "a", title: "A", archived: true, keepReviews }],
+        input.allCards,
+        input.allStates,
+        preferences,
+        new Date(now),
+      );
+    expect(plan(true).decks).toMatchObject([{ deckId: "a", due: 2, fresh: 0 }]);
+    expect(plan(false).decks).toEqual([]);
+  });
   it("orders due cards before new cards, including the exact due instant", () => {
     expect(buildDeckQueue(input)).toEqual(["late", "now", "fresh"]);
     expect(

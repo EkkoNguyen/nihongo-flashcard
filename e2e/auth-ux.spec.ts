@@ -61,7 +61,7 @@ test("registration explains and resolves a password mismatch", async ({
   await page.getByRole("button", { name: "Tạo tài khoản" }).click();
   await activateAccount(page);
   await expect(
-    page.getByRole("heading", { name: "Bộ thẻ của tôi" }),
+    page.getByRole("heading", { name: "Kế hoạch hôm nay" }),
   ).toBeVisible();
 });
 

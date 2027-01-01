@@ -71,7 +71,15 @@ export function AccountMenu({
         aria-controls={open ? "account-dropdown" : undefined}
         onClick={() => setOpen((value) => !value)}
       >
-        <UserRound size={22} aria-hidden="true" />
+        <span aria-hidden="true">
+          {name
+            .trim()
+            .split(/\s+/)
+            .slice(0, 2)
+            .map((s) => s.charAt(0))
+            .join("")
+            .toUpperCase() || "O"}
+        </span>
       </button>
       {open && (
         <div

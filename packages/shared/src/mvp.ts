@@ -22,6 +22,17 @@ export type Deck = DeckInput & {
   id: string;
   /** Library source key, using the same namespace as copyPath. */
   copiedFrom?: string;
+  archived?: boolean;
+  keepReviews?: boolean;
+  pinned?: boolean;
+  createdAt?: string;
+  studyTime?: string | null;
+  studyDays?: number[];
+  active?: {
+    mode: import("./study.js").StudyMode;
+    remaining: number;
+    startedAt: string;
+  };
   visibility?: "private" | "public";
   showAuthor?: boolean;
   cardTypes?: CardType[];

@@ -26,6 +26,7 @@ describeApi("decks API", () => {
       payload: { title: "N5" },
     });
     expect(createDeck.statusCode).toBe(201);
+    expect(createDeck.headers["x-request-id"]).toMatch(/^[0-9a-f-]{36}$/);
     const deckId = createDeck.json().id as string;
     const createCard = await fixture.app.inject({
       method: "POST",
@@ -35,6 +36,42 @@ describeApi("decks API", () => {
     });
     expect(createCard.statusCode).toBe(201);
     const cardId = createCard.json().id as string;
+    const prefs = (cookie: string, payload: Record<string, unknown>) =>
+      fixture.app.inject({
+        method: "PATCH",
+        url: `/api/decks/${deckId}/preferences`,
+        headers: { cookie },
+        payload,
+      });
+    expect((await prefs(other, { pinned: true })).statusCode).toBe(404);
+    for (const payload of [
+      { studyTime: "25:90", studyDays: [2] },
+      { studyTime: "20:00", studyDays: [] },
+      { pinned: true, ownerId: "invalid" },
+      { archived: true },
+    ]) {
+      expect((await prefs(owner, payload)).statusCode).toBe(400);
+    }
+    for (const payload of [
+      { studyTime: "20:00", studyDays: [1, 6] },
+      { archived: true, keepReviews: false },
+      { archived: false, keepReviews: true },
+    ]) {
+      expect((await prefs(owner, payload)).statusCode).toBe(200);
+      const list = await fixture.app.inject({
+        method: "GET",
+        url: "/api/decks",
+        headers: { cookie: owner },
+      });
+      expect(list.json()).toContainEqual(
+        expect.objectContaining({
+          ...payload,
+          id: deckId,
+          cardCount: 1,
+          studyTime: "20:00",
+        }),
+      );
+    }
     await fixture.db
       .collection<{ _id: string }>("cards")
       .updateOne(

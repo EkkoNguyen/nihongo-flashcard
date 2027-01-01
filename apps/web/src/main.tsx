@@ -7,6 +7,7 @@ import "@fontsource-variable/inter";
 import "./design-fonts.css";
 import "./styles.css";
 import "./design-refresh.css";
+import "./journey.css";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

@@ -68,14 +68,14 @@ test("capture main guest, authentication and workspace screens", async ({
   await page.getByRole("button", { name: "Tạo tài khoản" }).click();
   await activateAccount(page);
   await expect(
-    page.getByRole("heading", { name: "Bộ thẻ của tôi" }),
+    page.getByRole("heading", { name: "Kế hoạch hôm nay" }),
   ).toBeVisible();
   const accountButton = page.getByRole("button", { name: "Menu tài khoản" });
   await expect(accountButton).toBeVisible();
   await accountButton.click();
   await expect(accountButton).toHaveAttribute("aria-expanded", "true");
   await expect(
-    page.getByRole("heading", { name: "Bộ thẻ của tôi" }),
+    page.getByRole("heading", { name: "Kế hoạch hôm nay" }),
   ).toBeVisible();
   await expect(page.getByRole("group", { name: "Tài khoản" })).toBeVisible();
   const menuBox = await page
@@ -112,14 +112,14 @@ test("capture main guest, authentication and workspace screens", async ({
   ).toBeVisible();
   await page
     .getByRole("navigation", { name: "Điều hướng chính" })
-    .getByRole("button", { name: "Bộ thẻ của tôi" })
+    .getByRole("button", { name: "Thư viện", exact: true })
     .click();
   await expect(page.locator(".sidebar-footer")).toHaveCount(0);
   await capture("decks");
   for (const [button, title, name] of [
-    ["Tổng quan", "Học tiếng Nhật theo cách của bạn", "signed-home"],
-    ["Khám phá", "Khám phá bộ thẻ", "signed-discover"],
-    ["Bộ thẻ của tôi", "Bộ thẻ của tôi", "decks-return"],
+    ["Hôm nay", "Kế hoạch hôm nay", "signed-home"],
+    ["Cộng đồng", "Khám phá bộ thẻ", "signed-discover"],
+    ["Thư viện", "Bộ thẻ của tôi", "decks-return"],
   ]) {
     await page
       .getByRole("navigation", { name: "Điều hướng chính" })
@@ -164,7 +164,7 @@ test("capture main guest, authentication and workspace screens", async ({
         ),
       ).toBeGreaterThanOrEqual(8);
       await captureUi(page, testInfo, "profile-security-actions");
-    } else if (name === "security" && testInfo.project.name === "mobile") {
+    } else if (name === "security") {
       await page.getByRole("button", { name: "Menu tài khoản" }).click();
       await page
         .getByRole("group", { name: "Tài khoản" })
