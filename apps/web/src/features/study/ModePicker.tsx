@@ -5,16 +5,28 @@ import { englishModes, modes, ModeGlyph } from "./studyModes.js";
 
 import type { StudyProps, StudySession } from "./useStudySession.js";
 export function ModePicker({
+  onLink,
+  pendingActivation,
   session,
   deck,
   onBack,
   onRate,
   remoteSession,
-}: Pick<StudyProps, "deck" | "onBack" | "onRate" | "remoteSession"> & {
+}: Pick<
+  StudyProps,
+  | "deck"
+  | "onBack"
+  | "onRate"
+  | "remoteSession"
+  | "onLink"
+  | "pendingActivation"
+> & {
   session: StudySession;
 }) {
   const { t } = useLocale();
   const {
+    guestProgress,
+    replacementConfirmed,
     sessionNotice,
     loadingSession,
     sessionLoadError,
@@ -29,6 +41,7 @@ export function ModePicker({
     startMode,
     unavailable,
   } = session;
+  const savedMode = modes.find((item) => item.id === savedSession?.mode);
   return (
     <section className="reference-study">
       <button className="ref-link" onClick={onBack}>
@@ -38,7 +51,15 @@ export function ModePicker({
       <p>
         {deck.title} · {deck.cards.length} {t("thẻ", "cards")}
       </p>
-      {!onRate && (
+      {guestProgress && !storageError && !loadingSession && !savedSession && (
+        <p className="practice-notice">
+          {t(
+            "Bạn có thể học tiếp trên trình duyệt này mà không cần đăng nhập.",
+            "You can resume in this browser without signing in.",
+          )}
+        </p>
+      )}
+      {!onRate && !guestProgress && (
         <p className="practice-notice">
           {t(
             "Bạn đang học thử; tiến độ và lịch ôn không được lưu. Lưu bộ thẻ vào thư viện để theo dõi tiến độ.",
@@ -84,13 +105,20 @@ export function ModePicker({
                 </span>
                 <div>
                   <strong>
-                    {t("Phiên học chưa hoàn tất", "Unfinished session")}
+                    {guestProgress && savedMode
+                      ? t(savedMode.title, englishModes[savedMode.id].title)
+                      : t("Phiên học chưa hoàn tất", "Unfinished session")}
                   </strong>
                   <p>
-                    {t(
-                      `Còn ${savedSession.remaining.length} thẻ chưa hoàn tất.`,
-                      `${savedSession.remaining.length} cards remaining.`,
-                    )}
+                    {guestProgress
+                      ? t(
+                          `Còn ${savedSession.remaining.length} thẻ`,
+                          `${savedSession.remaining.length} cards left`,
+                        )
+                      : t(
+                          `Còn ${savedSession.remaining.length} thẻ chưa hoàn tất.`,
+                          `${savedSession.remaining.length} cards remaining.`,
+                        )}
                   </p>
                 </div>
               </div>
@@ -98,23 +126,31 @@ export function ModePicker({
                 type="button"
                 className="ref-primary"
                 onClick={resumeSession}
-                disabled={loadingSession || sessionLoadError}
+                disabled={loadingSession || loadingQueue || sessionLoadError}
               >
                 {t("Tiếp tục phiên học", "Resume session")}
               </button>
             </div>
           )}
+          {onLink && savedSession && !storageError && (
+            <button className="ref-link" onClick={onLink}>
+              {pendingActivation
+                ? t("Nhập mã kích hoạt", "Enter activation code")
+                : t("Liên kết email", "Link email")}
+            </button>
+          )}
           {storageError && (
             <p role="alert" className="error">
-              {remoteSession
-                ? t(
-                    "Không thể lưu bản dự phòng trên trình duyệt; phiên được đồng bộ với tài khoản.",
-                    "A browser backup could not be saved; the session is synced to your account.",
-                  )
-                : t(
-                    "Trình duyệt không thể lưu phiên để tiếp tục sau.",
-                    "The browser could not save the session for later.",
-                  )}
+              {session.guestWarning ??
+                (remoteSession
+                  ? t(
+                      "Không thể lưu bản dự phòng trên trình duyệt; phiên được đồng bộ với tài khoản.",
+                      "A browser backup could not be saved; the session is synced to your account.",
+                    )
+                  : t(
+                      "Trình duyệt không thể lưu phiên để tiếp tục sau.",
+                      "The browser could not save the session for later.",
+                    ))}
             </p>
           )}
           {error && (
@@ -135,6 +171,7 @@ export function ModePicker({
               onClick={() => {
                 if (
                   savedSession &&
+                  !replacementConfirmed &&
                   !window.confirm(
                     t(
                       "Bắt đầu chế độ mới sẽ thay thế phiên học chưa hoàn tất. Các lượt đã lưu vẫn được giữ. Tiếp tục?",

@@ -10,6 +10,10 @@ export default defineConfig(({ mode }) => {
   const webOrigin =
     loadEnv(mode, root, "").WEB_ORIGIN ?? "http://localhost:5173";
   return {
+    ...(["cloudflare-guest", "cloudflare-connected"].includes(mode) && {
+      define: { "import.meta.env.VITE_API_BASE_URL": JSON.stringify("") },
+      build: { outDir: "dist/" + mode, emptyOutDir: true },
+    }),
     plugins: [
       react(),
       tailwindcss(),

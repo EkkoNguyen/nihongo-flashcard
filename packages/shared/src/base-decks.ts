@@ -33,6 +33,12 @@ export type BaseDeck = {
   author?: string | null;
 };
 
+// Starter decks have one entry per Japanese spelling. A changed spelling
+// represents a different card, while translations and ordering may change.
+export function starterCardId(deckId: string, card: BaseCard): string {
+  return `${deckId}:${card.japanese}`;
+}
+
 export const baseDecks: BaseDeck[] = [
   {
     id: "n5",

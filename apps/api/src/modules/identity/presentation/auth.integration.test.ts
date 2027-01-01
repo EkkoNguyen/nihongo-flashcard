@@ -1,11 +1,10 @@
-import { randomUUID } from "node:crypto";
 import { expect, it, vi } from "vitest";
 import { describeApi, useTestApp } from "../../../testing/useTestApp.js";
 describeApi("auth API", () => {
   const fixture = useTestApp();
   it("registers, retrieves a session, and signs out", async () => {
     const headers = { origin: "http://localhost:5173" };
-    const signup = await fixture.app.inject({
+    const signup = await fixture.register({
       method: "POST",
       url: "/api/auth/sign-up/email",
       headers,
@@ -56,36 +55,9 @@ describeApi("auth API", () => {
     expect(invalid.statusCode).toBe(401);
   });
 
-  it("identifies an existing email when a learner signs up twice", async () => {
-    const payload = {
-      name: "Learner",
-      email: `${randomUUID()}@example.test`,
-      password: "testing-password-123",
-    };
-    const headers = { origin: "http://localhost:5173" };
-    expect(
-      (
-        await fixture.app.inject({
-          method: "POST",
-          url: "/api/auth/sign-up/email",
-          headers,
-          payload,
-        })
-      ).statusCode,
-    ).toBe(200);
-    const duplicate = await fixture.app.inject({
-      method: "POST",
-      url: "/api/auth/sign-up/email",
-      headers,
-      payload,
-    });
-    expect(duplicate.statusCode).toBe(422);
-    expect(duplicate.json().code).toBe("USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL");
-  });
-
   it("rejects an expired session", async () => {
     const origin = "http://localhost:5173";
-    const signup = await fixture.app.inject({
+    const signup = await fixture.register({
       method: "POST",
       url: "/api/auth/sign-up/email",
       headers: { origin },
@@ -113,7 +85,7 @@ describeApi("auth API", () => {
   it("requires the current password to change credentials", async () => {
     const headers = { origin: "http://localhost:5173" };
     const email = "security@example.test";
-    const signup = await fixture.app.inject({
+    const signup = await fixture.register({
       method: "POST",
       url: "/api/auth/sign-up/email",
       headers,
@@ -145,59 +117,12 @@ describeApi("auth API", () => {
     expect(login.statusCode).toBe(200);
   });
 
-  it("verifies an email through the provider link", async () => {
-    const { createAuth } = await import("./auth.js");
-    const { createApp } = await import("../../../app.js");
-    let verificationUrl = "";
-    const db = fixture.db;
-    const verificationApp = await createApp({
-      auth: createAuth(
-        db,
-        async () => {},
-        async ({ url }) => {
-          verificationUrl = url;
-        },
-      ),
-      db,
-      logger: false,
-    });
-    try {
-      const signup = await verificationApp.inject({
-        method: "POST",
-        url: "/api/auth/sign-up/email",
-        headers: { origin: "http://localhost:5173" },
-        payload: {
-          name: "Verify",
-          email: "verify@example.test",
-          password: "testing-password-123",
-        },
-      });
-      expect(signup.statusCode).toBe(200);
-      await vi.waitFor(() => expect(verificationUrl).not.toBe(""));
-      const link = new URL(verificationUrl);
-      expect(link.searchParams.get("callbackURL")).toBe(
-        "http://localhost:5173",
-      );
-      const response = await verificationApp.inject({
-        method: "GET",
-        url: link.pathname + link.search,
-      });
-      expect([200, 302]).toContain(response.statusCode);
-      const user = await db
-        .collection("user")
-        .findOne({ email: "verify@example.test" });
-      expect(user?.emailVerified).toBe(true);
-    } finally {
-      await verificationApp.close();
-    }
-  });
-
   it("serializes concurrent resets using different links for the same account", async () => {
     const headers = { origin: "http://localhost:5173" };
     const email = "parallel-reset@example.test";
     expect(
       (
-        await fixture.app.inject({
+        await fixture.register({
           method: "POST",
           url: "/api/auth/sign-up/email",
           headers,
@@ -252,7 +177,7 @@ describeApi("auth API", () => {
   it("uses a one-time recovery link and revokes sessions", async () => {
     const headers = { origin: "http://localhost:5173" };
     const email = "recovery@example.test";
-    const signup = await fixture.app.inject({
+    const signup = await fixture.register({
       method: "POST",
       url: "/api/auth/sign-up/email",
       headers,

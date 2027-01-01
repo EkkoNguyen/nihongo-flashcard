@@ -1,3 +1,4 @@
+import { activateAccount } from "./activation.js";
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { captureUi } from "./ui-capture.js";
@@ -65,6 +66,7 @@ test("capture main guest, authentication and workspace screens", async ({
   await page.getByLabel("Mật khẩu", { exact: true }).fill("test-password-123");
   await page.getByLabel("Xác nhận mật khẩu").fill("test-password-123");
   await page.getByRole("button", { name: "Tạo tài khoản" }).click();
+  await activateAccount(page);
   await expect(
     page.getByRole("heading", { name: "Bộ thẻ của tôi" }),
   ).toBeVisible();

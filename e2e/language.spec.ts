@@ -1,3 +1,4 @@
+import { activateAccount } from "./activation.js";
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 
@@ -48,6 +49,7 @@ test("switch language for guest and signed-in journeys and retain it on reload",
     .fill("testing-password-123");
   await page.getByLabel("Confirm password").fill("testing-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
+  await activateAccount(page);
   await expect(page.getByText("school", { exact: true }).first()).toBeVisible();
   await page
     .getByRole("navigation", { name: "Main navigation" })

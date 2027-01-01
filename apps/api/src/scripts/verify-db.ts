@@ -4,6 +4,7 @@ import { connectMongo } from "../db/mongo.js";
 import { setupProductCollections } from "../db/schema.js";
 
 const expectedCollections = [
+  "activationRequests",
   "decks",
   "cards",
   "reviewStates",
@@ -41,6 +42,21 @@ try {
   );
   if (missingCollections.length > 0) {
     throw new Error(`Missing collections: ${missingCollections.join(", ")}`);
+  }
+
+  const activationIndexes = await db
+    .collection("activationRequests")
+    .listIndexes()
+    .toArray();
+  if (
+    !activationIndexes.some(
+      (index) => index.key.expiresAt === 1 && index.expireAfterSeconds === 0,
+    ) ||
+    !activationIndexes.some(
+      (index) => index.key.id === 1 && index.unique && index.sparse,
+    )
+  ) {
+    throw new Error("Activation expiry or request ID index missing.");
   }
 
   const deckIndexes = await db.collection("decks").listIndexes().toArray();

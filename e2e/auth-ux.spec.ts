@@ -1,3 +1,4 @@
+import { activateAccount } from "./activation.js";
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { captureUi } from "./ui-capture.js";
@@ -58,6 +59,7 @@ test("registration explains and resolves a password mismatch", async ({
   await expect(page.getByText("Mật khẩu xác nhận chưa khớp.")).toBeHidden();
   await expect(confirmation).not.toHaveAttribute("aria-invalid", "true");
   await page.getByRole("button", { name: "Tạo tài khoản" }).click();
+  await activateAccount(page);
   await expect(
     page.getByRole("heading", { name: "Bộ thẻ của tôi" }),
   ).toBeVisible();

@@ -1,10 +1,28 @@
 import { describe, expect, it } from "vitest";
-import { baseDecks } from "./base-decks.js";
+import { baseDecks, starterCardId } from "./base-decks.js";
 import { localizedBaseDecks } from "./localizedBaseDecks.js";
 import { kana, katakana, kanaReadings } from "./starter-content.js";
 import { parseVocabularyInput } from "./mvp.js";
 
 describe("starter decks", () => {
+  it("keeps starter card identities across locales and different orders", () => {
+    const english = localizedBaseDecks("en");
+    const n5 = baseDecks.find((deck) => deck.id === "n5")!;
+    expect(n5.cards).toHaveLength(32);
+    expect(
+      n5.cards.slice(0, 2).map((card) => starterCardId(n5.id, card)),
+    ).toEqual(["n5:学校", "n5:水"]);
+    for (const deck of baseDecks) {
+      const ids = new Set(
+        deck.cards.map((card) => starterCardId(deck.id, card)),
+      );
+      expect(ids.size).toBe(deck.cards.length);
+      const translated = english.find((item) => item.id === deck.id)!;
+      for (const card of [...translated.cards].reverse()) {
+        expect(ids.has(starterCardId(deck.id, card))).toBe(true);
+      }
+    }
+  });
   it("covers the 46 basic hiragana and katakana with readings", () => {
     expect(kana).toHaveLength(46);
     expect(katakana).toHaveLength(46);

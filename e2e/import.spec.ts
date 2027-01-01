@@ -1,3 +1,4 @@
+import { activateAccount } from "./activation.js";
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { captureUi } from "./ui-capture.js";
@@ -22,6 +23,7 @@ test("preview mapped CSV rows and import valid cards", async ({
   await page.getByLabel("Mật khẩu", { exact: true }).fill("test-password-123");
   await page.getByLabel("Xác nhận mật khẩu").fill("test-password-123");
   await page.getByRole("button", { name: "Tạo tài khoản" }).click();
+  await activateAccount(page);
   await page.getByRole("button", { name: "Tạo bộ thẻ" }).first().click();
   await page.getByLabel("Tên bộ thẻ").fill("Nhập thử");
   await page.getByRole("button", { name: "Lưu bộ thẻ" }).click();
@@ -39,7 +41,11 @@ test("preview mapped CSV rows and import valid cards", async ({
       'nghia,nhat,doc\n"nước, đồ uống",水,みず\nkhông có từ,,\nmèo,猫,ねこ\n',
     ),
   });
-  await page.getByLabel("Cột từ tiếng Nhật").selectOption("1");
+  const japanese = page.getByLabel("Cột từ tiếng Nhật");
+  await japanese.click();
+  await page.keyboard.press("Escape");
+  await expect(japanese).toBeVisible();
+  await japanese.selectOption("1");
   await page.getByLabel("Cột nghĩa").selectOption("0");
   await expect(page.getByLabel("Cột cách đọc (tùy chọn)")).toHaveValue("2");
   await expect(page.getByText("2 dòng hợp lệ · 1 dòng lỗi")).toBeVisible();

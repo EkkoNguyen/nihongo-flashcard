@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 
 type Props = {
+  expired?: boolean;
   email: string;
   password: string;
   error: string;
@@ -24,6 +25,7 @@ type Props = {
 };
 
 export function LoginPage({
+  expired,
   email,
   password,
   error,
@@ -41,10 +43,15 @@ export function LoginPage({
     <AuthFrame onGuest={onGuest}>
       <h1>{t("Đăng nhập vào Oboe Journey", "Sign in to Oboe Journey")}</h1>
       <p className="muted">
-        {t(
-          "Tiếp tục hành trình học tiếng Nhật hiệu quả, vui vẻ và cá nhân hóa.",
-          "Continue your personalized Japanese learning journey.",
-        )}
+        {expired
+          ? t(
+              "Phiên đăng nhập đã kết thúc. Đăng nhập lại bằng cùng tài khoản để tiếp tục.",
+              "Your session ended. Sign in again with the same account to continue.",
+            )
+          : t(
+              "Tiếp tục hành trình học tiếng Nhật hiệu quả, vui vẻ và cá nhân hóa.",
+              "Continue your personalized Japanese learning journey.",
+            )}
       </p>
       {error && (
         <p className="error" role="alert">

@@ -7,6 +7,8 @@ export function requireSession(routes: FastifyInstance, auth: Auth) {
       headers: fromNodeHeaders(request.headers),
     });
     if (!session) return reply.status(401).send({ error: "UNAUTHORIZED" });
+    if (!session.user.emailVerified)
+      return reply.status(403).send({ error: "ACTIVATION_REQUIRED" });
     request.userId = session.user.id;
   });
 }

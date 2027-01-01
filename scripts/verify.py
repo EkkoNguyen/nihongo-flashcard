@@ -26,14 +26,17 @@ SOURCE_ROOT = {
     "pnpm-lock.yaml", "pnpm-workspace.yaml", "tsconfig.json", "tsconfig.base.json",
     "commitlint.config.js", "eslint.config.js", "install-hooks.mjs",
     "lint-staged.config.js", "playwright.config.ts", "compose.yml",
-    "docker-compose.yml",
+    "docker-compose.yml", "compose.yaml",
 }
 BLOCKED_DIRS = {
-    ".agents", ".aws", ".codex", ".media", "node_modules", "dist", "coverage",
+    ".agents", ".aws", ".codex", ".media", ".wrangler", "node_modules", "dist", "coverage",
     "test-results", "playwright-report", "__pycache__",
 }
 SECRET = re.compile(
     rb"-----BEGIN [A-Z ]*PRIVATE KEY-----|"
+    rb"(?i:\b(?:CLOUDFLARE_API_TOKEN|CF_API_TOKEN|CLOUDFLARE_API_KEY|CF_API_KEY)"
+    rb"[\"']?\s*[:=]\s*[\"']?[a-z0-9_-]{24,})|"
+    rb"mongodb(?:\+srv)?://[^/\s:@]+:[^/\s@]+@|"
     rb"\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}|"
     rb"xkeysib-[A-Za-z0-9-]{25,}|re_[A-Za-z0-9_-]{20,}|AKIA[A-Z0-9]{16})\b"
 )
@@ -130,11 +133,11 @@ def allowed_source(name):
     path = PurePosixPath(name)
     if not path.parts or path.is_absolute():
         return False
-    if any(part in BLOCKED_DIRS or part == ".." for part in path.parts):
+    if any(part.lower() in BLOCKED_DIRS or part == ".." for part in path.parts):
         return False
     if name == ".env.example":
         return True
-    if path.name.startswith(".env") or path.suffix.lower() in {".pem", ".key", ".pfx"}:
+    if path.name.lower().startswith((".env", ".dev.vars")) or path.suffix.lower() in {".pem", ".key", ".pfx"}:
         return False
     if len(path.parts) == 1:
         return name in SOURCE_ROOT
@@ -144,13 +147,15 @@ def allowed_source(name):
     )
 
 
-def audit_git(base=None, head=None):
+def audit_git(base=None, head=None, snapshot=False):
     scope = [base, head] if base and head else ["--cached"]
     if subprocess.run(
         ["git", "diff", "--check", *scope], cwd=ROOT, capture_output=True
     ).returncode:
         raise VerificationError("Git diff contains whitespace or conflict-marker errors.")
-    raw_paths = git("diff", "--name-only", "--diff-filter=ACMR", "-z", *scope)
+    raw_paths = git("ls-files", "-z") if snapshot else git(
+        "diff", "--name-only", "--diff-filter=ACMR", "-z", *scope
+    )
     paths = [path.decode("utf-8") for path in raw_paths.split(b"\0") if path]
     problems = []
     candidates = []
@@ -184,6 +189,7 @@ def audit_git(base=None, head=None):
                     "BETTER_AUTH_SECRET", "R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID",
                     "R2_SECRET_ACCESS_KEY", "EMAIL_API_KEY", "BREVO_API_KEY",
                     "EMAIL_FROM", "BREVO_FROM",
+                    "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_API_KEY", "CF_API_TOKEN", "CF_API_KEY",
                 } and value.strip().strip("'\""):
                     problems.append(f".env.example must leave {key} empty")
                 if key == "MONGODB_URI" and not re.fullmatch(
@@ -331,6 +337,9 @@ def verify(profile, base, head, require_hooks):
             ("git", lambda: audit_git(base, head)),
             ("typecheck", lambda: pnpm("typecheck", env=env())),
             ("lint", lambda: pnpm("lint", env=env())),
+            ("boundaries", lambda: subprocess.run(
+                ["node", "scripts/check-boundaries.mjs"], cwd=ROOT, check=True
+            )),
             ("format", lambda: pnpm("format:check", env=env())),
             ("verification-unit", lambda: subprocess.run(
                 [sys.executable, "-B", "-m", "unittest", "discover",
@@ -346,6 +355,8 @@ def verify(profile, base, head, require_hooks):
             ("database", lambda: pnpm("db:verify", env={**env(), "NODE_ENV": "test"})),
             ("unit-api", lambda: pnpm("test", env=env())),
             ("build", lambda: pnpm("build", env=env())),
+            ("cloudflare-guest", lambda: pnpm("cf:test", env=env())),
+            ("cloudflare-connected", lambda: pnpm("cf:connected:build", env=env())),
         ])
     if profile != "quick":
         tasks.append(("browser", lambda: run_browser(run, profile == "ui")))
@@ -402,7 +413,10 @@ def main():
     parser.add_argument("message", nargs="?")
     parser.add_argument("--base")
     parser.add_argument("--head")
+    parser.add_argument("--snapshot", action="store_true", help="Inspect every file in the Git index")
     args = parser.parse_args()
+    if args.snapshot and (args.command != "git" or args.base or args.head):
+        parser.error("--snapshot requires git without --base or --head")
     if bool(args.base) != bool(args.head):
         parser.error("Provide --base and --head together.")
     if args.command == "pre-commit":
@@ -414,7 +428,7 @@ def main():
             parser.error("commit-msg requires the Git message file.")
         pnpm("exec", "commitlint", "--edit", args.message)
     elif args.command == "git":
-        audit_git(args.base, args.head)
+        audit_git(args.base, args.head, args.snapshot)
     elif args.command == "env":
         check_environment(True)
     else:

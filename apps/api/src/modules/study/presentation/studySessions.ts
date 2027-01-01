@@ -1,5 +1,6 @@
+import { studySessionId as idFor } from "../application/guestHandoff.js";
 import { reviewHistory } from "../../review/history.js";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import type { Db } from "mongodb";
 
@@ -14,16 +15,13 @@ type StoredSession = {
   userId: string;
   deckId: string;
   mode: string;
+  originalTotal?: number;
   status: "active" | "completed";
   createdAt: Date;
   sessionId: string;
   entries: SessionEntry[];
   pending?: Pending;
 };
-const idFor = (userId: string, deckId: string) =>
-  createHash("sha256")
-    .update(JSON.stringify([userId, deckId]))
-    .digest("hex");
 
 export function registerStudySessions(routes: FastifyInstance, db: Db) {
   const sessions = db.collection<StoredSession>("studySessions");
@@ -75,6 +73,9 @@ export function registerStudySessions(routes: FastifyInstance, db: Db) {
       return {
         sessionId: session.sessionId,
         mode: session.mode,
+        ...(session.originalTotal
+          ? { originalTotal: session.originalTotal }
+          : {}),
         remaining,
         ...(pending ? { pending } : {}),
       };

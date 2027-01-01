@@ -1,6 +1,182 @@
-import { expect, test } from "@playwright/test";
+import { activateAccount } from "./activation.js";
+import { expect, test, type Page } from "@playwright/test";
 import { captureUi } from "./ui-capture.js";
 import { randomUUID } from "node:crypto";
+
+async function openGuestModes(page: Page) {
+  await page
+    .getByRole("button", { name: /Học ngay/ })
+    .first()
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Chọn chế độ học" }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: /Nhớ nghĩa/ })).toBeEnabled();
+}
+
+async function startGuestRecall(page: Page) {
+  await page.goto("/");
+  await openGuestModes(page);
+  await page.getByRole("button", { name: /Nhớ nghĩa/ }).click();
+  await page.getByRole("button", { name: /Lật thẻ/ }).click();
+}
+
+test("guest resumes the same card after reload with the answer concealed", async ({
+  page,
+}, info) => {
+  await startGuestRecall(page);
+  await page.getByRole("button", { name: "Thẻ tiếp theo" }).click();
+  await expect(page.getByText("2 / 32", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: /水 · Lật thẻ/ }).click();
+  await expect(
+    page.getByRole("heading", { name: "nước", exact: true }),
+  ).toBeVisible();
+  await page.reload();
+  await openGuestModes(page);
+  const resume = page.getByRole("button", { name: "Tiếp tục phiên học" });
+  await expect(resume).toBeVisible();
+  await expect(resume).toBeInViewport({ ratio: 1 });
+  await expect(
+    page.getByRole("heading", { name: "Chọn chế độ học" }),
+  ).toBeInViewport({ ratio: 1 });
+  await captureUi(page, info, "guest-resume");
+  page.once("dialog", (dialog) => void dialog.dismiss());
+  await page.getByRole("button", { name: /Gõ đáp án/ }).click();
+  await resume.click();
+  await expect(page.getByText("2 / 32", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /水 · Lật thẻ/ }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "nước", exact: true }),
+  ).toBeHidden();
+  await expect(page.locator(".flip-card-inner")).not.toHaveClass(/is-flipped/);
+  await captureUi(page, info, "guest-resumed-card");
+  await page.getByLabel("Ngôn ngữ giao diện").selectOption("en");
+  await page.reload();
+  await page
+    .getByRole("button", { name: /Study now/ })
+    .first()
+    .click();
+  await page.getByRole("button", { name: "Resume session" }).click();
+  await page.getByRole("button", { name: /水 · Flip card/ }).click();
+  await expect(
+    page.getByRole("heading", { name: "water", exact: true }),
+  ).toBeVisible();
+});
+
+test("guest advances only once across tabs and keeps starter decks separate", async ({
+  page,
+  context,
+}) => {
+  await startGuestRecall(page);
+  const second = await context.newPage();
+  await second.goto("/");
+  await openGuestModes(second);
+  await second.getByRole("button", { name: "Tiếp tục phiên học" }).click();
+  await second.getByRole("button", { name: /Lật thẻ/ }).click();
+  await page.getByRole("button", { name: "Thẻ tiếp theo" }).click();
+  await expect(page.getByText("2 / 32", { exact: true })).toBeVisible();
+  await second.getByRole("button", { name: "Thẻ tiếp theo" }).click();
+  await expect(second.getByText(/tab khác/)).toBeVisible();
+  await second.getByRole("button", { name: "Tiếp tục phiên học" }).click();
+  await expect(
+    second.getByRole("button", { name: /水 · Lật thẻ/ }),
+  ).toBeVisible();
+  await page.reload();
+  await page
+    .getByRole("article")
+    .filter({ hasText: "Kanji cơ bản" })
+    .getByRole("button", { name: /Học ngay/ })
+    .click();
+  await expect(page.getByRole("button", { name: /Luyện kanji/ })).toBeEnabled();
+  await expect(
+    page.getByRole("button", { name: "Tiếp tục phiên học" }),
+  ).toHaveCount(0);
+});
+
+test("guest sees the last saved position when a write is interrupted", async ({
+  page,
+}) => {
+  await startGuestRecall(page);
+  const next = page.getByRole("button", { name: "Thẻ tiếp theo" });
+  await next.click();
+  await page.getByRole("button", { name: /水 · Lật thẻ/ }).click();
+  await page.evaluate(() => {
+    const original = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (
+      ...args: Parameters<typeof original>
+    ) {
+      const request = original.apply(this, args);
+      if (this.name === "progress") this.transaction.abort();
+      return request;
+    };
+  });
+  await next.click();
+  await expect(page.getByText("3 / 32", { exact: true })).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText("2/32");
+  await page.getByRole("button", { name: /Lật thẻ/ }).click();
+  await next.click();
+  await expect(page.getByText("4 / 32", { exact: true })).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText("2/32");
+  await page.reload();
+  await openGuestModes(page);
+  await page.getByRole("button", { name: "Tiếp tục phiên học" }).click();
+  await expect(
+    page.getByRole("button", { name: /水 · Lật thẻ/ }),
+  ).toBeVisible();
+});
+
+test("guest shares the same starter session across Home and Discover", async ({
+  page,
+}) => {
+  await startGuestRecall(page);
+  const next = page.getByRole("button", { name: "Thẻ tiếp theo" });
+  await next.click();
+  await expect(page.getByText("2 / 32", { exact: true })).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "Điều hướng chính" })
+    .getByRole("button", { name: "Khám phá" })
+    .click();
+  await page
+    .getByRole("button", { name: "Xem bộ thẻ Từ vựng cơ bản N5" })
+    .click();
+  await page.getByRole("button", { name: "Học ngay", exact: true }).click();
+  const resume = page.getByRole("button", { name: "Tiếp tục phiên học" });
+  await expect(resume).toBeVisible();
+  await resume.click();
+  await page.getByRole("button", { name: /水 · Lật thẻ/ }).click();
+  await next.click();
+  await expect(page.getByText("3 / 32", { exact: true })).toBeVisible();
+  await page.reload();
+  await openGuestModes(page);
+  await resume.click();
+  await expect(
+    page.getByRole("button", { name: /猫 · Lật thẻ/ }),
+  ).toBeVisible();
+});
+
+test("guest can keep studying with a clear warning when storage is denied", async ({
+  page,
+}, info) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "indexedDB", {
+      get() {
+        throw new DOMException("blocked", "SecurityError");
+      },
+    });
+  });
+  await page.goto("/");
+  await openGuestModes(page);
+  await expect(page.getByRole("alert")).toContainText("không thể lưu");
+  await expect(page.getByRole("alert")).toBeInViewport({ ratio: 1 });
+  await captureUi(page, info, "guest-storage-warning");
+  await page.getByRole("button", { name: /Nhớ nghĩa/ }).click();
+  await page.getByRole("button", { name: /Lật thẻ/ }).click();
+  await page.getByRole("button", { name: "Thẻ tiếp theo" }).click();
+  await expect(page.getByText("2 / 32", { exact: true })).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText("không thể lưu");
+});
 
 test("guest can start learning from the statistics prompt", async ({
   page,
@@ -113,6 +289,7 @@ test("saving a base deck asks for sign in and creates a private copy", async ({
   await page.getByLabel("Mật khẩu", { exact: true }).fill("test-password-123");
   await page.getByLabel("Xác nhận mật khẩu").fill("test-password-123");
   await page.getByRole("button", { name: "Tạo tài khoản" }).click();
+  await activateAccount(page);
   await expect(
     page.getByRole("heading", { name: "Từ vựng cơ bản N5" }).first(),
   ).toBeVisible();
@@ -159,6 +336,7 @@ test("opening the library as a guest does not silently copy a starter deck", asy
   await page.getByLabel("Mật khẩu", { exact: true }).fill("test-password-123");
   await page.getByLabel("Xác nhận mật khẩu").fill("test-password-123");
   await page.getByRole("button", { name: "Tạo tài khoản" }).click();
+  await activateAccount(page);
   await expect(
     page.getByRole("heading", { name: "Bộ thẻ của tôi" }),
   ).toBeVisible();
@@ -211,4 +389,142 @@ test("guest kanji practice offers unselected reading choices", async ({
   await answer.check();
   await page.getByRole("button", { name: "Kiểm tra" }).click();
   await expect(page.getByText("Chính xác!")).toBeVisible();
+});
+
+async function beginLink(
+  page: Page,
+  info?: import("@playwright/test").TestInfo,
+) {
+  await startGuestRecall(page);
+  await page.getByRole("button", { name: "Thẻ tiếp theo" }).click();
+  await expect(page.getByText("2 / 32", { exact: true })).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: "Liên kết email" }).click();
+  await expect(page.getByText("1 thẻ", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Mật khẩu", { exact: true })).toHaveCount(0);
+  await expect(page.locator(".reference-sidebar")).toHaveCount(0);
+  if (info) await captureUi(page, info, "guest-link-email");
+  const email = "guest-" + randomUUID() + "@example.test";
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Tiếp tục", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Liên kết email mới" }),
+  ).toBeVisible();
+  await page.getByLabel("Tên của bạn").fill("Minh Anh");
+  await page.getByLabel("Mật khẩu", { exact: true }).fill("test-password-123");
+  await page.getByLabel("Xác nhận mật khẩu").fill("test-password-123");
+  await page.getByRole("button", { name: "Gửi mã kích hoạt" }).click();
+  await expect(
+    page.getByRole("button", { name: /Gửi lại sau/ }),
+  ).toBeDisabled();
+  return email;
+}
+
+test("guest links by code after reload and resumes the exact card", async ({
+  page,
+  browser,
+  baseURL,
+}, info) => {
+  const email = await beginLink(page, info);
+  const dialog = page.getByRole("dialog", { name: "Kích hoạt tài khoản" });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await page.getByRole("button", { name: "Nhập mã kích hoạt" }).click();
+  await expect(dialog).toBeVisible();
+  await captureUi(page, info, "guest-activation");
+  await page.getByText("Xem email mẫu").click();
+  const code = await page.getByTestId("sample-code").innerText();
+  const intent = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("oboe-journey.activation.v1")!),
+  );
+  expect(Object.keys(intent).sort()).toEqual(["id", "journeyId"]);
+  let requests = 0;
+  page.on("request", (request) => {
+    if (request.url().endsWith("/api/auth/sign-up/email")) requests++;
+  });
+  await page.reload();
+  await page.getByLabel("Mã kích hoạt").fill(code);
+  await page.getByLabel("Đặt mật khẩu").fill("test-password-123");
+  await page.getByLabel("Xác nhận mật khẩu").fill("test-password-123");
+  await page.getByRole("button", { name: "Kích hoạt", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Tiếp tục phiên học" })
+    .click({ timeout: 8000 });
+  expect(requests).toBe(0);
+  await expect(page.getByText("2 / 32", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /水 · Lật thẻ/ }),
+  ).toBeVisible();
+  await expect(page.locator(".flip-card-inner")).not.toHaveClass(/is-flipped/);
+  const other = await browser.newPage({
+    baseURL,
+    viewport: info.project.use.viewport,
+  });
+  try {
+    await other.goto("/");
+    await other
+      .getByRole("button", { name: "Đăng nhập", exact: true })
+      .first()
+      .click();
+    await other.getByLabel("Email").fill(email);
+    await other
+      .getByLabel("Mật khẩu", { exact: true })
+      .fill("test-password-123");
+    await other.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+    // A fresh device starts in the library. Open the imported deck first.
+    await expect(
+      other.getByRole("button", { name: "Tạo bộ thẻ" }).first(),
+    ).toBeVisible();
+    await other.getByRole("button", { name: "Học ngay", exact: true }).click();
+    await other
+      .getByRole("button", { name: "Tiếp tục phiên học" })
+      .click({ timeout: 8000 });
+    await expect(other.getByText("2 / 32", { exact: true })).toBeVisible();
+    await expect(
+      other.getByRole("button", { name: /水 · Lật thẻ/ }),
+    ).toBeVisible();
+    await expect(other.locator(".flip-card-inner")).not.toHaveClass(
+      /is-flipped/,
+    );
+  } finally {
+    await other.close();
+  }
+});
+test("guest links using the email link with explicit confirmation", async ({
+  page,
+}) => {
+  await beginLink(page);
+  await page.getByText("Xem email mẫu").click();
+  const href = await page
+    .getByRole("link", { name: "Mở liên kết kích hoạt" })
+    .getAttribute("href");
+  const original = page;
+  page = await original.context().newPage();
+  await page.goto(href!);
+  await page.getByLabel("Đặt mật khẩu").fill("test-password-123");
+  await page.getByLabel("Xác nhận mật khẩu").fill("test-password-123");
+  await expect(page).toHaveURL("/");
+  await page.getByRole("button", { name: "Kích hoạt", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Tiếp tục phiên học" }),
+  ).toBeVisible();
+  await expect(
+    original.getByRole("heading", { name: "Bộ thẻ của tôi" }),
+  ).toBeVisible();
+  await expect(
+    original.getByRole("heading", { name: "Kích hoạt tài khoản" }),
+  ).toBeHidden();
+});
+test("guest cancels activation without losing progress", async ({ page }) => {
+  await beginLink(page);
+  await page.getByRole("button", { name: "Đóng" }).click();
+  await page.getByRole("button", { name: "Quay lại", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Liên kết email" }),
+  ).toBeVisible();
+  await page.reload();
+  await openGuestModes(page);
+  await page.getByRole("button", { name: "Tiếp tục phiên học" }).click();
+  await expect(page.getByText("2 / 32", { exact: true })).toBeVisible();
 });

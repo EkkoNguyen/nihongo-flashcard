@@ -1,3 +1,4 @@
+import { activateAccount } from "./activation.js";
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { captureUi } from "./ui-capture.js";
@@ -6,6 +7,15 @@ test("signed-in learners choose whether to save progress from a starter deck", a
   page,
 }, testInfo) => {
   await page.goto("/");
+  await page
+    .getByRole("button", { name: /Học ngay/ })
+    .first()
+    .click();
+  await page.getByRole("button", { name: /Nhớ nghĩa/ }).click();
+  await page.getByRole("button", { name: /Lật thẻ/ }).click();
+  await page.getByRole("button", { name: "Thẻ tiếp theo" }).click();
+  await expect(page.getByText("2 / 32", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Thoát", exact: true }).click();
   await page
     .getByRole("button", { name: "Đăng nhập", exact: true })
     .first()
@@ -16,6 +26,7 @@ test("signed-in learners choose whether to save progress from a starter deck", a
   await page.getByLabel("Mật khẩu", { exact: true }).fill("test-password-123");
   await page.getByLabel("Xác nhận mật khẩu").fill("test-password-123");
   await page.getByRole("button", { name: "Tạo tài khoản" }).click();
+  await activateAccount(page);
   await expect(
     page.getByRole("heading", { name: "Bộ thẻ của tôi" }),
   ).toBeVisible();
@@ -34,6 +45,8 @@ test("signed-in learners choose whether to save progress from a starter deck", a
     .getByRole("button", { name: "Học thử không lưu tiến độ" })
     .click();
   await expect(page.getByText(/Bạn đang học thử/)).toBeVisible();
+  const guestResume = page.getByRole("button", { name: "Tiếp tục phiên học" });
+  await expect(guestResume).toHaveCount(0);
   await page.getByRole("button", { name: "Quay lại bộ thẻ" }).click();
   await page
     .getByRole("button", { name: /Học ngay/ })
@@ -51,4 +64,24 @@ test("signed-in learners choose whether to save progress from a starter deck", a
   await expect(page.getByText("Tổng lượt đã lưu").locator("..")).toContainText(
     "1",
   );
+  await page.getByRole("button", { name: "Khám phá", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Xem bộ thẻ Từ vựng cơ bản N5" }),
+  ).toContainText("Đã lưu");
+  await page.getByRole("button", { name: "Menu tài khoản" }).click();
+  await page
+    .getByRole("group", { name: "Tài khoản" })
+    .getByRole("button", { name: "Đăng xuất", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Học tiếng Nhật theo cách của bạn" }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: /Học ngay/ })
+    .first()
+    .click();
+  await guestResume.click();
+  await expect(
+    page.getByRole("button", { name: /水 · Lật thẻ/ }),
+  ).toBeVisible();
 });

@@ -1,3 +1,4 @@
+import { copyStarter } from "../../decks/application/copyStarter.js";
 import { createHash, randomUUID } from "node:crypto";
 import { localizedBaseDecks, parseVocabularyInput } from "@nihongo/shared";
 import type { FastifyInstance } from "fastify";
@@ -10,6 +11,7 @@ import {
 export function registerSharingRoutes(routes: FastifyInstance, db: Db) {
   const decks = db.collection<DeckDocument>("decks");
   const cards = db.collection<CardDocument>("cards");
+  const copies = db.collection("deckCopies");
   routes.post<{
     Params: { deckId: string };
     Body: { category?: unknown; details?: unknown };
@@ -160,6 +162,13 @@ export function registerSharingRoutes(routes: FastifyInstance, db: Db) {
         );
         if (!(await decks.findOne({ _id: source._id, visibility: "public" })))
           throw new Error("SOURCE_UNAVAILABLE");
+        await copies.insertOne({
+          userId: request.userId,
+          sourceDeckId: source._id,
+          sourceKind: "community",
+          destinationDeckId: copy._id,
+          copiedAt: now,
+        });
       } catch (error) {
         await cards.deleteMany({ ownerId: request.userId, deckId: copy._id });
         await decks.deleteOne({ _id: copy._id, ownerId: request.userId });
@@ -167,7 +176,9 @@ export function registerSharingRoutes(routes: FastifyInstance, db: Db) {
           return reply.status(404).send({ error: "NOT_FOUND" });
         throw error;
       }
-      return reply.status(201).send(deckView(copy));
+      return reply
+        .status(201)
+        .send({ ...deckView(copy), copiedFrom: `community:${source._id}` });
     },
   );
   routes.post<{
@@ -181,35 +192,7 @@ export function registerSharingRoutes(routes: FastifyInstance, db: Db) {
       (deck) => deck.id === request.params.baseDeckId,
     );
     if (!source) return reply.status(404).send({ error: "NOT_FOUND" });
-    const now = new Date();
-    const deck = {
-      _id: randomUUID(),
-      ownerId: request.userId,
-      title: source.title,
-      jlptLevel: source.jlptLevel ?? null,
-      visibility: "private",
-      createdAt: now,
-      updatedAt: now,
-    };
-    await decks.insertOne(deck);
-    try {
-      await cards.insertMany(
-        source.cards.map((content, position) => ({
-          _id: randomUUID(),
-          ownerId: request.userId,
-          deckId: deck._id,
-          cardType: content.cardType ?? "vocabulary",
-          position,
-          content,
-          createdAt: now,
-          updatedAt: now,
-        })),
-      );
-    } catch (error) {
-      await cards.deleteMany({ ownerId: request.userId, deckId: deck._id });
-      await decks.deleteOne({ _id: deck._id, ownerId: request.userId });
-      throw error;
-    }
-    return reply.status(201).send(deckView(deck));
+    const copy = await copyStarter(db, request.userId, source);
+    return reply.status(201).send(copy.view);
   });
 }

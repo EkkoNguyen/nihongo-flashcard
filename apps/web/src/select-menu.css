@@ -1,0 +1,98 @@
+/* Keep native form submission, labels and keyboard handling for single selects. */
+@supports (appearance: base-select) {
+  select:not([multiple]):not([size]),
+  select:not([multiple]):not([size])::picker(select) {
+    appearance: base-select;
+  }
+
+  select:not([multiple]):not([size]) {
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+  }
+
+  select:open {
+    border-color: #1558d6;
+    box-shadow: 0 0 0 2px #1558d61c;
+  }
+
+  select::picker-icon {
+    content: "";
+    border: solid currentColor;
+    border-width: 0 1.6px 1.6px 0;
+    width: 8px;
+    height: 8px;
+    margin: -4px 3px 0;
+    margin-inline-start: auto;
+    flex: none;
+    transform: rotate(45deg);
+  }
+
+  select:open::picker-icon {
+    transform: rotate(225deg);
+    margin-block: 4px 0;
+  }
+
+  select::picker(select) {
+    box-sizing: border-box;
+    width: anchor-size(width);
+    position-try-order: normal;
+    min-width: 0;
+    max-height: min(310px, 48dvh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    margin-block: 6px;
+    border: 1px solid #cddbf0;
+    border-radius: 12px;
+    padding: 5px;
+    box-shadow: 0 8px 24px #17375920;
+    background: white;
+    color: #14233d;
+    font:
+      450 15px/1.4 "Inter Variable",
+      sans-serif;
+  }
+
+  select:not([multiple]):not([size]) option {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    gap: 7px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    cursor: pointer;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  select option::checkmark {
+    content: "✓";
+    width: 16px;
+    flex: none;
+    visibility: hidden;
+  }
+
+  select option:checked::checkmark {
+    visibility: visible;
+  }
+
+  select option:checked {
+    color: #1249b8;
+    background: #eaf2ff;
+    font-weight: 650;
+  }
+
+  select option:enabled:hover {
+    background: #eff5ff;
+  }
+
+  select option:focus-visible {
+    outline: 2px solid #1558d6;
+    outline-offset: -2px;
+  }
+
+  .language-picker select::picker(select) {
+    min-width: 132px;
+  }
+}

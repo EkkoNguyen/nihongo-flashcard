@@ -5,7 +5,7 @@ describeApi("media API", () => {
   it("stores audio only for the card owner and cleans it up on deletion", async () => {
     const headers = { origin: "http://localhost:5173" };
     const register = async (email: string) => {
-      const response = await fixture.app.inject({
+      const response = await fixture.register({
         method: "POST",
         url: "/api/auth/sign-up/email",
         headers,
@@ -97,7 +97,7 @@ describeApi("media API", () => {
   it("stores image only for the card owner and cleans it up on deletion", async () => {
     const headers = { origin: "http://localhost:5173" };
     const register = async (email: string) => {
-      const response = await fixture.app.inject({
+      const response = await fixture.register({
         method: "POST",
         url: "/api/auth/sign-up/email",
         headers,

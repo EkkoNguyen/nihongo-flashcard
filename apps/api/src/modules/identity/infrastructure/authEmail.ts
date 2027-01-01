@@ -8,19 +8,31 @@ const escapeHtml = (value: string) =>
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#39;");
 
-export function authEmail(kind: AuthEmailKind, url: string) {
+export function authEmail(kind: AuthEmailKind, url: string, code?: string) {
   const parsed = new URL(url);
   if (parsed.protocol !== "https:" && parsed.protocol !== "http:")
     throw new Error("Invalid email link");
   const verify = kind === "verify";
-  const subject = verify
-    ? "Xác minh email Oboe Journey"
-    : "Đặt lại mật khẩu Oboe Journey";
-  const title = verify ? "Xác minh địa chỉ email" : "Đặt lại mật khẩu";
-  const description = verify
-    ? "Chào mừng bạn đến với Oboe Journey! Hãy xác minh địa chỉ email để hoàn tất thiết lập tài khoản và tiếp tục hành trình học tiếng Nhật."
-    : "Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản Oboe Journey của bạn. Nhấn nút bên dưới để chọn mật khẩu mới.";
-  const action = verify ? "Xác minh email" : "Đặt lại mật khẩu";
+  const subject = code
+    ? "Kích hoạt tài khoản Oboe Journey"
+    : verify
+      ? "Xác minh email Oboe Journey"
+      : "Đặt lại mật khẩu Oboe Journey";
+  const title = code
+    ? "Kích hoạt tài khoản"
+    : verify
+      ? "Xác minh địa chỉ email"
+      : "Đặt lại mật khẩu";
+  const description = code
+    ? `Mã kích hoạt của bạn là ${code}. Mã có hiệu lực trong 10 phút. Bạn cũng có thể mở liên kết bên dưới trong trình duyệt đăng ký trong vòng 24 giờ. Không chia sẻ mã hoặc liên kết này.`
+    : verify
+      ? "Chào mừng bạn đến với Oboe Journey! Hãy xác minh địa chỉ email để hoàn tất thiết lập tài khoản và tiếp tục hành trình học tiếng Nhật."
+      : "Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản Oboe Journey của bạn. Nhấn nút bên dưới để chọn mật khẩu mới.";
+  const action = code
+    ? "Kích hoạt tài khoản"
+    : verify
+      ? "Xác minh email"
+      : "Đặt lại mật khẩu";
   const safety = verify
     ? "Nếu bạn không tạo tài khoản Oboe Journey, bạn có thể bỏ qua email này."
     : "Nếu bạn không yêu cầu đặt lại mật khẩu, hãy bỏ qua email này. Mật khẩu hiện tại của bạn sẽ không thay đổi.";

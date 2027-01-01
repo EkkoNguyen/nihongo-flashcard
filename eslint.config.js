@@ -7,11 +7,13 @@ export default tseslint.config(
     ignores: [
       "**/dist/**",
       "**/node_modules/**",
+      "**/.wrangler/**",
       "coverage/**",
       "test-results/**",
       "playwright-report/**",
       ".agents/**",
       ".codex/**",
+      ".superpowers/brainstorm/**",
     ],
   },
   js.configs.recommended,
@@ -25,9 +27,70 @@ export default tseslint.config(
     languageOptions: { globals: { ...globals.browser, ...globals.node } },
   },
   {
+    files: ["packages/shared/src/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: [
+                "react",
+                "react/*",
+                "react-dom",
+                "react-dom/*",
+                "fastify",
+                "@fastify/*",
+                "mongodb",
+                "mongodb/*",
+                "**/apps/**",
+                "@nihongo/api",
+                "@nihongo/web",
+              ],
+              message:
+                "Shared contracts must work in both the browser and the API.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ["apps/web/src/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: [
+                "fastify",
+                "@fastify/*",
+                "mongodb",
+                "mongodb/*",
+                "@nihongo/api",
+                "@nihongo/api/*",
+                "**/api/src/**",
+              ],
+              message:
+                "Use the API client and shared contracts instead of server internals.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: [
       "apps/api/src/modules/*/domain/**/*.ts",
-      "apps/api/src/modules/review/application/**/*.ts",
+      "apps/api/src/modules/*/application/**/*.ts",
+    ],
+    // Existing adapters need a separate migration before the same rule can cover them.
+    ignores: [
+      "apps/api/src/modules/study/application/guestHandoff.ts",
+      "apps/api/src/modules/decks/application/copyStarter.ts",
+      "apps/api/src/modules/planning/application/reminderJob.ts",
+      "apps/api/src/modules/planning/application/reminderJob.test.ts",
     ],
     rules: {
       "no-restricted-imports": [
@@ -45,7 +108,7 @@ export default tseslint.config(
                 "**/infrastructure/**",
               ],
               message:
-                "Keep HTTP and database adapters outside domain and review use cases.",
+                "Keep HTTP and database adapters outside domain and use cases.",
             },
           ],
         },

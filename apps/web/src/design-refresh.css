@@ -1,4 +1,6 @@
 /* Shared visual language from docs/design/html/reference.css. */
+@import "./select-menu.css";
+
 :root {
   --design-nav: #06468f;
   --design-title: "Be Vietnam Pro", "Inter Variable", sans-serif;
