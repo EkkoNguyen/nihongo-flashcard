@@ -15,6 +15,10 @@ test("learner creates a deck and studies its cards", async ({
   await page.getByLabel("Xác nhận mật khẩu").fill("test-password-123");
   await page.getByRole("button", { name: "Tạo tài khoản" }).click();
   await activateAccount(page);
+  await page
+    .getByRole("navigation")
+    .getByRole("button", { name: "Thư viện", exact: true })
+    .click();
   await expect(
     page.getByRole("heading", { name: "Bộ thẻ của tôi" }),
   ).toBeVisible();
@@ -38,7 +42,10 @@ test("learner creates a deck and studies its cards", async ({
   await page.getByRole("button", { name: "Lưu thẻ" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(page.getByText("nước uống")).toBeVisible();
-  await page.getByRole("button", { name: "Bộ thẻ của tôi" }).first().click();
+  await page
+    .getByRole("button", { name: "Thư viện", exact: true })
+    .first()
+    .click();
   await page.getByLabel("Tìm bộ thẻ của tôi").fill("không khớp");
   await expect(page.getByText("Không tìm thấy bộ thẻ phù hợp.")).toBeVisible();
   await page.getByLabel("Tìm bộ thẻ của tôi").fill("");
@@ -49,10 +56,14 @@ test("learner creates a deck and studies its cards", async ({
     .getByRole("combobox", { name: "Loại thẻ", exact: true })
     .selectOption("vocabulary");
   await expect(
-    page
-      .getByRole("complementary", { name: "Bộ thẻ đang chọn" })
-      .getByText("nước uống", { exact: false }),
-  ).toBeVisible();
+    page.getByRole("article").filter({ hasText: "Từ vựng N5" }),
+  ).toContainText("0/1");
+  await page.getByRole("button", { name: "Mở bộ thẻ" }).click();
+  await expect(page.getByText("nước uống", { exact: true })).toBeVisible();
+  await page
+    .getByRole("navigation")
+    .getByRole("button", { name: "Thư viện", exact: true })
+    .click();
   await page
     .getByRole("combobox", { name: "Trình độ JLPT", exact: true })
     .selectOption("");
@@ -74,6 +85,10 @@ test("learner creates a deck and studies its cards", async ({
   await expect(page.getByRole("dialog")).toBeHidden();
   await page.reload();
   await page
+    .getByRole("navigation")
+    .getByRole("button", { name: "Thư viện", exact: true })
+    .click();
+  await page
     .getByRole("article")
     .filter({ hasText: "Từ vựng N5" })
     .getByRole("button", { name: "Mở bộ thẻ" })
@@ -83,6 +98,10 @@ test("learner creates a deck and studies its cards", async ({
   await page.getByRole("button", { name: /Nhớ nghĩa/ }).click();
   await page.getByRole("button", { name: "Thoát", exact: true }).click();
   await page.reload();
+  await page
+    .getByRole("navigation")
+    .getByRole("button", { name: "Thư viện", exact: true })
+    .click();
   await page
     .getByRole("article")
     .filter({ hasText: "Từ vựng N5" })
@@ -120,6 +139,10 @@ test("learner creates a deck and studies its cards", async ({
       .first(),
   ).toBeVisible();
   await page.reload();
+  await page
+    .getByRole("navigation")
+    .getByRole("button", { name: "Thư viện", exact: true })
+    .click();
   await page
     .getByRole("article")
     .filter({ hasText: "Từ vựng N5" })
@@ -189,9 +212,13 @@ test("learner creates a deck and studies its cards", async ({
   await expect(
     page.getByRole("heading", { name: "Chưa có thẻ nào" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Bộ thẻ của tôi" }).first().click();
+  await page
+    .getByRole("button", { name: "Thư viện", exact: true })
+    .first()
+    .click();
   page.once("dialog", (dialog) => dialog.accept());
-  await page.getByRole("button", { name: "Xóa Từ vựng N5" }).click();
+  await page.getByRole("button", { name: "Tùy chọn Từ vựng N5" }).click();
+  await page.getByRole("button", { name: "Xóa bộ thẻ" }).click();
   await expect(
     page.getByRole("article").filter({ hasText: "Bộ thẻ khác" }),
   ).toBeVisible();

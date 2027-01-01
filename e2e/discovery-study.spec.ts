@@ -28,11 +28,14 @@ test("signed-in learners choose whether to save progress from a starter deck", a
   await page.getByRole("button", { name: "Tạo tài khoản" }).click();
   await activateAccount(page);
   await expect(
-    page.getByRole("heading", { name: "Bộ thẻ của tôi" }),
+    page.getByRole("heading", { name: "Kế hoạch hôm nay" }),
   ).toBeVisible();
   await page
     .getByRole("navigation", { name: "Điều hướng chính" })
-    .getByRole("button", { name: "Tổng quan" })
+    .getByRole("button", { name: "Cộng đồng" })
+    .click();
+  await page
+    .getByRole("button", { name: "Xem bộ thẻ Từ vựng cơ bản N5" })
     .click();
   await page
     .getByRole("button", { name: /Học ngay/ })
@@ -64,7 +67,7 @@ test("signed-in learners choose whether to save progress from a starter deck", a
   await expect(page.getByText("Tổng lượt đã lưu").locator("..")).toContainText(
     "1",
   );
-  await page.getByRole("button", { name: "Khám phá", exact: true }).click();
+  await page.getByRole("button", { name: "Cộng đồng", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Xem bộ thẻ Từ vựng cơ bản N5" }),
   ).toContainText("Đã lưu");

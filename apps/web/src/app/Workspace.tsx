@@ -1,6 +1,17 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef, useMemo } from "react";
 import { type Deck, type VocabularyCard } from "@nihongo/shared";
-import { GuestHome } from "../features/home/GuestHome.js";
+import { CommunityDecks } from "../features/community/CommunityDecks.js";
+import { Today } from "../features/home/Today.js";
+import { Learning } from "../features/home/Learning.js";
+import { Timetable } from "../features/schedule/Timetable.js";
+import {
+  journey,
+  type HistoryItem,
+  type StudyPlan,
+  type Preferences,
+  type Launch,
+  actionFor,
+} from "../features/home/journey.js";
 import type { Mode } from "../features/study/studyModes.js";
 import { SecurityPage } from "../features/settings/SecurityPage.js";
 import { ProfilePage } from "../features/settings/ProfilePage.js";
@@ -34,7 +45,7 @@ export function Workspace({
   initialStudy?: boolean;
   initialDeck?: Awaited<ReturnType<typeof copyToLibrary>>;
 }) {
-  const { busy, error, run, setError } = action;
+  const { busy, error, run } = action;
   const { t, locale } = useLocale();
   const [decks, setDecks] = useState<Deck[]>([]);
   const [selected, setSelected] = useState<Deck | null>(
@@ -44,8 +55,46 @@ export function Workspace({
     initialDeck?.cards ?? [],
   );
   const [view, setView] = useState<View>(
-    initialDeck ? (initialStudy ? "study" : "detail") : "decks",
+    initialDeck ? (initialStudy ? "study" : "detail") : "home",
   );
+  const [launch, setLaunch] = useState<Launch>();
+  const [focusSearch, setFocusSearch] = useState(false);
+  const [history, setHistory] = useState<HistoryItem[]>([]);
+  const [plan, setPlan] = useState<StudyPlan>();
+  const [now, setNow] = useState(() => new Date());
+  const [attempt, retry] = useState(0);
+  const [loadError, failed] = useState(false);
+  const data = useMemo(
+    () => (plan ? journey(decks, history, plan, now) : undefined),
+    [decks, history, plan, now],
+  );
+  const change = async (deck: Deck, preferences: Preferences) => {
+    const updated = await request<Preferences>(
+      "/api/decks/" + deck.id + "/preferences",
+      "PATCH",
+      preferences,
+    );
+    setDecks((items) =>
+      items.map((d) => (d.id === deck.id ? { ...d, ...updated } : d)),
+    );
+    retry((v) => v + 1);
+  };
+  useEffect(() => {
+    const tick = () => setNow(new Date());
+    const timer = setInterval(tick, 60000);
+    window.addEventListener("focus", tick);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", tick);
+    };
+  }, []);
+  const currentDay = data?.today;
+  const previousDay = useRef(currentDay);
+  useEffect(() => {
+    if (previousDay.current && previousDay.current !== currentDay)
+      retry((v) => v + 1);
+    previousDay.current = currentDay;
+  }, [currentDay]);
   const [initialStudyMode, setInitialStudyMode] = useState<Mode>();
 
   const [deckEditor, setDeckEditor] = useState<Deck | null>();
@@ -55,17 +104,34 @@ export function Workspace({
 
   useEffect(() => {
     let active = true;
-    request<Deck[]>("/api/decks")
-      .then((value) => {
-        if (active) setDecks(value);
+    if (
+      !["decks", "home", "learn", "schedule", "stats", "explore"].includes(view)
+    )
+      return;
+    failed(false);
+    void Promise.all([
+      request<Deck[]>("/api/decks"),
+      request<HistoryItem[]>("/api/reviews"),
+      request<StudyPlan>("/api/study-plan"),
+    ])
+      .then(([items, reviews, plan]) => {
+        if (!active) return;
+        setDecks(items);
+        setHistory(reviews);
+        setPlan(plan);
+        setNow(new Date());
       })
-      .catch((e: Error) => {
-        if (active) setError(e.message);
+      .catch(() => {
+        if (active) failed(true);
       });
     return () => {
       active = false;
     };
-  }, [setError]);
+  }, [view, attempt]);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    if (view !== "decks") setFocusSearch(false);
+  }, [view]);
   const signOut = () =>
     void run(async () => {
       await request("/api/auth/sign-out", "POST", {});
@@ -75,11 +141,13 @@ export function Workspace({
     deck: Deck,
     destination: "detail" | "study" | "import" = "detail",
     mode?: Mode,
+    options?: Launch,
   ) =>
     void run(async () => {
       const data = await loadCards(deck);
       setSelected(deck);
       setCards(data);
+      setLaunch(options);
       setInitialStudyMode(mode);
       setView(destination === "study" ? "study" : "detail");
       setShowImport(destination === "import");
@@ -90,6 +158,7 @@ export function Workspace({
       setDecks((items) => [deck, ...items]);
       setSelected(deck);
       setCards(cards);
+      setLaunch(undefined);
       setInitialStudyMode(undefined);
       setView(study ? "study" : "detail");
     });
@@ -120,9 +189,35 @@ export function Workspace({
       setView("decks");
     });
   };
+  const start = (deck: Deck, option: Launch) =>
+    openDeck(deck, "study", option.mode, option);
+  const notifications = (data?.list ?? [])
+    .filter((i) => i.due && (!i.deck.archived || i.deck.keepReviews))
+    .map((item) => ({
+      id: item.deck.id,
+      label:
+        item.deck.title + " · " + item.due + t(" thẻ đến hạn", " due cards"),
+      onOpen: () => start(item.deck, actionFor(item)),
+    }));
+  const hub = data && {
+    data,
+    go: setView,
+    start,
+    create: () => setDeckEditor(null),
+  };
   return (
-    <div className="app-shell">
+    <div className="app-shell journey" data-screen={view}>
       <WorkspaceNav
+        notifications={notifications}
+        search={() => {
+          setFocusSearch(true);
+          setView("decks");
+          requestAnimationFrame(() =>
+            document
+              .querySelector<HTMLInputElement>(".j-filters input")
+              ?.focus(),
+          );
+        }}
         session={session}
         view={view}
         setView={setView}
@@ -132,6 +227,8 @@ export function Workspace({
       />
       <main className="main-content" inert={showCardForm || undefined}>
         {view !== "home" &&
+          view !== "learn" &&
+          view !== "decks" &&
           view !== "explore" &&
           view !== "study" &&
           view !== "detail" && (
@@ -159,28 +256,47 @@ export function Workspace({
             {error}
           </p>
         )}
-        {(view === "home" || view === "explore") && (
-          <GuestHome
-            key={view}
-            embedded
-            initialSection={view === "home" ? "home" : "discover"}
-            onNavigate={(section) =>
-              setView(section === "home" ? "home" : "explore")
-            }
-            onLogin={() => {}}
+        {loadError && (
+          <div role="alert" className="j-box">
+            {t(
+              "Không thể cập nhật dữ liệu học.",
+              "Could not refresh your study data.",
+            )}{" "}
+            <button className="j-link" onClick={() => retry((v) => v + 1)}>
+              {t("Thử lại", "Retry")}
+            </button>
+          </div>
+        )}
+        {!data && !loadError && ["home", "learn", "decks"].includes(view) && (
+          <p role="status">{t("Đang tải…", "Loading…")}</p>
+        )}
+        {hub && view === "home" && <Today {...hub} />}
+        {hub && view === "learn" && <Learning {...hub} />}
+        {data && view === "schedule" && (
+          <Timetable
+            data={data}
+            start={start}
+            change={change}
+            openLibrary={() => setView("decks")}
+          />
+        )}
+        {view === "explore" && (
+          <CommunityDecks
+            onLogin={() => setView("profile")}
             onLibrary={() => setView("decks")}
-            onSave={(deckId) => copyDeck(deckId, false)}
+            onSave={(id) => copyDeck(id, false)}
             savedSources={
               new Set(
                 decks.flatMap((d) => (d.copiedFrom ? [d.copiedFrom] : [])),
               )
             }
-            onStudy={(deckId) => copyDeck(deckId, true)}
+            onStudy={(id) => copyDeck(id, true)}
             busy={busy}
           />
         )}
         {view !== "study" && view !== "schedule" && (
           <StudyReminder
+            decks={decks}
             request={request}
             refreshKey={view}
             onOpen={() => setView("schedule")}
@@ -207,14 +323,15 @@ export function Workspace({
             onLogout={signOut}
           />
         )}
-        {view === "decks" && (
+        {view === "decks" && data && (
           <DeckOverview
-            decks={decks}
-            request={request}
+            data={data}
+            focusSearch={focusSearch}
+            change={change}
+            onLearn={() => setView("learn")}
             onDiscover={() => setView("explore")}
             onCreate={() => setDeckEditor(null)}
             onOpen={openDeck}
-            onStudy={(deck, mode) => openDeck(deck, "study", mode)}
             onImport={(deck) => openDeck(deck, "import")}
             onEdit={setDeckEditor}
             onDelete={removeDeck}
@@ -235,13 +352,15 @@ export function Workspace({
         )}
         {view === "study" && selected && (
           <LibraryStudy
+            launch={launch}
             selected={selected}
             cards={cards}
             userId={session.user.id}
             initialStudyMode={initialStudyMode}
             onBack={() => {
               setInitialStudyMode(undefined);
-              setView("detail");
+              setView(launch ? "learn" : "detail");
+              setLaunch(undefined);
             }}
           />
         )}
@@ -264,6 +383,8 @@ export function Workspace({
           onClose={() => setDeckEditor(undefined)}
           onSaved={(deck) => {
             updateDeck(deck);
+            setView("decks");
+            retry((v) => v + 1);
             setDeckEditor(undefined);
           }}
         />

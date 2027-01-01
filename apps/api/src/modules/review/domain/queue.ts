@@ -42,7 +42,12 @@ function dailyCounts(
   return { completed, newToday };
 }
 export function buildStudyPlan(
-  deckDocs: { _id: string; title: string }[],
+  deckDocs: {
+    _id: string;
+    title: string;
+    archived?: boolean;
+    keepReviews?: boolean;
+  }[],
   cardDocs: { _id: string; deckId: string }[],
   allStates: History[],
   preferences: Preferences,
@@ -58,7 +63,11 @@ export function buildStudyPlan(
   );
   const buckets = deckDocs.flatMap((deck) => {
     const option = configured.get(deck._id);
-    if (option?.enabled === false) return [];
+    if (
+      option?.enabled === false ||
+      (deck.archived && deck.keepReviews === false)
+    )
+      return [];
     return [
       {
         deckId: deck._id,
@@ -72,12 +81,15 @@ export function buildStudyPlan(
           )
           .sort((a, b) => a.dueAt.getTime() - b.dueAt.getTime())
           .map((state) => `${state.cardId}:${state.direction}`),
-        fresh: cardDocs
-          .filter(
-            (card) =>
-              card.deckId === deck._id && !byUnit.has(`${card._id}:meaning`),
-          )
-          .map((card) => `${card._id}:meaning`),
+        fresh: deck.archived
+          ? []
+          : cardDocs
+              .filter(
+                (card) =>
+                  card.deckId === deck._id &&
+                  !byUnit.has(`${card._id}:meaning`),
+              )
+              .map((card) => `${card._id}:meaning`),
       },
     ];
   });
@@ -106,6 +118,7 @@ export function buildDeckQueue({
   preferences,
   now,
   extra,
+  scope,
 }: {
   deckId: string;
   mode: string;
@@ -114,6 +127,7 @@ export function buildDeckQueue({
   preferences: Preferences;
   now: number;
   extra: boolean;
+  scope?: "due" | "fresh";
 }) {
   const cards = allCards.filter((card) => {
     if (card.deckId !== deckId) return false;
@@ -159,7 +173,8 @@ export function buildDeckQueue({
     new Date(now),
   );
   const remaining = Math.max(0, preferences.goal - completed);
-  const dueItems = due.slice(0, remaining);
+  const dueItems = scope === "fresh" ? [] : due.slice(0, remaining);
+  if (scope === "due") return dueItems.map((card) => card._id);
   const newCount = Math.min(
     Math.max(0, preferences.newLimit - newToday),
     Math.max(0, remaining - dueItems.length),

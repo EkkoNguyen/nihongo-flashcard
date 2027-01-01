@@ -87,12 +87,18 @@ export function GuestHome({
   const baseDecks = localizedBaseDecks(locale);
   const [study, setStudy] = useState(false);
   const [hasProgress, setHasProgress] = useState(false);
+  const [completed, setCompleted] = useState(0);
   useEffect(() => {
     if (embedded || study || section !== "home") return;
     let active = true;
     void guestSnapshots().then(
       (items) => {
-        if (active) setHasProgress(items.length > 0);
+        if (active) {
+          setHasProgress(items.length > 0);
+          setCompleted(items.reduce((sum, i) => sum + i.cursor, 0));
+          const last = items.find((i) => i.cursor < i.orderedCardIds.length);
+          if (last) setSelectedId(last.deckId);
+        }
       },
       () => {
         if (active) setHasProgress(false);
@@ -242,103 +248,70 @@ export function GuestHome({
             />
           </section>
         ) : (
-          <div className="reference-layout">
+          <div className="reference-layout j-guest">
             <div className="reference-content">
-              <h1>
-                {section === "home"
-                  ? t(
+              <section className="j-banner">
+                <div>
+                  <b>
+                    <BookOpen size={18} />
+                    {localOnly
+                      ? t("Bản học khách", "Guest preview")
+                      : hasProgress
+                        ? t(
+                            "Đã học " + completed + " thẻ",
+                            "Studied " + completed + " cards",
+                          )
+                        : t("Học với tư cách khách", "Guest practice")}
+                  </b>
+                  <h1>
+                    {t(
                       "Học tiếng Nhật theo cách của bạn",
                       "Learn Japanese your way",
-                    )
-                  : t("Khám phá bộ thẻ", "Discover decks")}
-              </h1>
-              <p className="reference-subtitle">
-                {section === "home"
-                  ? t(
-                      "Học từ vựng, chữ viết và ngữ pháp qua các bộ thẻ được chọn lọc.",
-                      "Learn vocabulary, writing and grammar with curated decks.",
-                    )
-                  : t(
-                      "Tìm và học các bộ thẻ cơ bản có sẵn.",
-                      "Find and study the available starter decks.",
                     )}
-              </p>
-              {section === "home" && (
-                <div className="reference-actions">
-                  <button
-                    className="ref-primary"
-                    onClick={() => navigateSection("discover")}
-                  >
-                    <Layers3 size={20} />{" "}
-                    {t("Khám phá bộ thẻ", "Discover decks")}{" "}
-                    <ChevronRight size={19} />
-                  </button>
-                  {onLink && (hasProgress || pendingActivation) && (
-                    <button className="ref-outline" onClick={() => onLink()}>
-                      {pendingActivation
-                        ? t("Nhập mã kích hoạt", "Enter activation code")
-                        : t("Liên kết email", "Link email")}
+                  </h1>
+                  <p>
+                    {localOnly
+                      ? t(
+                          "Tiến độ được lưu trên trình duyệt này.",
+                          "Progress stays in this browser.",
+                        )
+                      : t(
+                          "Chọn một bộ thẻ và học ngay. Tiến độ được lưu trên thiết bị này.",
+                          "Choose a deck to get started. Progress stays on this device.",
+                        )}
+                  </p>
+                  <div className="j-flex">
+                    <button
+                      className="j-primary"
+                      onClick={() => setStudy(true)}
+                    >
+                      <Play size={16} />
+                      {t("Học ngay", "Study now")}
                     </button>
-                  )}
-                </div>
-              )}
-              {section === "home" && (
-                <div className="guest-banner">
-                  <BookOpen size={38} />
-                  <div>
-                    <h2>
-                      {t(
-                        "Bắt đầu bài học đầu tiên của bạn!",
-                        "Start your first lesson!",
-                      )}
-                    </h2>
-                    <p>
-                      {localOnly
-                        ? t(
-                            "Bản học khách lưu tiến độ trên trình duyệt này. Bạn có thể quay lại để học tiếp.",
-                            "Guest progress is saved in this browser. Return here to continue studying.",
-                          )
-                        : onLibrary
-                          ? t(
-                              "Chọn một bộ thẻ có sẵn và bắt đầu luyện tập.",
-                              "Choose a starter deck and begin practicing.",
-                            )
-                          : t(
-                              "Bạn có thể học ngay mà không cần đăng nhập.",
-                              "You can start learning without signing in.",
-                            )}
-                    </p>
-                    <span>
-                      {t(
-                        "Chọn một bộ thẻ › Nhấn Học ngay › Bắt đầu học",
-                        "Choose a deck › Select Study now › Start learning",
-                      )}
-                    </span>
+                    {onLink && (hasProgress || pendingActivation) && (
+                      <button className="j-outline" onClick={() => onLink()}>
+                        {pendingActivation
+                          ? t("Nhập mã kích hoạt", "Enter activation code")
+                          : t("Liên kết email", "Link email")}
+                      </button>
+                    )}
                   </div>
-                  <img
-                    className="guest-banner-art"
-                    src="/images/design/guest-first-lesson.webp"
-                    alt=""
-                  />
                 </div>
-              )}
+                <img src="/images/design/study-art.webp" alt="" />
+              </section>
               <div className="base-heading">
                 <Layers3 size={27} />
                 <div>
                   <h2>
-                    {section === "home"
-                      ? t("Các bộ thẻ cơ bản nổi bật", "Featured starter decks")
-                      : t("Bộ thẻ có sẵn", "Available decks")}{" "}
-                    <small>
-                      ({decks.length} {t("bộ thẻ", "decks")})
-                    </small>
+                    {t("Các bộ thẻ cơ bản nổi bật", "Featured starter decks")}
                   </h2>
-                  <p>
-                    {t(
-                      "Chọn bộ thẻ để xem nội dung và bắt đầu luyện tập.",
-                      "Choose a deck to preview its cards and start practicing.",
-                    )}
-                  </p>
+                  <button
+                    className="j-link"
+                    onClick={() => navigateSection("discover")}
+                  >
+                    {t("Khám phá bộ thẻ", "Discover decks")}
+                    <ChevronRight size={16} />
+                  </button>
                 </div>
               </div>
               <div className="base-list">
@@ -389,11 +362,6 @@ export function GuestHome({
             <aside className="reference-panel deck-preview">
               {decks.length ? (
                 <>
-                  <img
-                    className="deck-preview-art"
-                    src="/images/design/guest-vocabulary.webp"
-                    alt=""
-                  />
                   <div className={`preview-icon deck-icon-${selected.id}`}>
                     {selected.id === "n5" ? (
                       <BookOpen size={24} />
@@ -420,15 +388,9 @@ export function GuestHome({
                       </div>
                     ))}
                   </div>
-                  <button
-                    className="ref-primary full"
-                    disabled={busy}
-                    onClick={() =>
-                      onStudy ? setStudyPrompt(true) : setStudy(true)
-                    }
-                  >
-                    <Play size={19} /> {t("Học ngay", "Study now")}{" "}
-                    <ChevronRight size={20} />
+                  <button className="j-primary" onClick={() => setStudy(true)}>
+                    <Play size={16} />
+                    {t("Học ngay", "Study now")}
                   </button>
                   {!localOnly && (
                     <button

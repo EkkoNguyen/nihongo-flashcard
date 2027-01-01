@@ -1,7 +1,8 @@
 import {
   Layers3,
-  ShieldCheck,
-  UserRound,
+  BookOpen,
+  Users,
+  Bell,
   CalendarDays,
   BarChart3,
   Home,
@@ -14,6 +15,7 @@ import { AccountMenu } from "../features/settings/AccountMenu.js";
 import type { Session } from "../features/auth/AuthEntry.js";
 export type View =
   | "home"
+  | "learn"
   | "decks"
   | "detail"
   | "study"
@@ -30,6 +32,8 @@ export function WorkspaceNav({
   setView,
   signOut,
   showCardForm,
+  notifications,
+  search,
 }: {
   session: NonNullable<Session>;
   busy: boolean;
@@ -37,8 +41,18 @@ export function WorkspaceNav({
   setView: (view: View) => void;
   signOut: () => void;
   showCardForm: boolean;
+  notifications: { id: string; label: string; onOpen: () => void }[];
+  search: () => void;
 }) {
   const { t } = useLocale();
+  const items = [
+    ["home", Home, t("Hôm nay", "Today")],
+    ["learn", BookOpen, t("Học tập", "Study")],
+    ["decks", Layers3, t("Thư viện", "Library")],
+    ["explore", Users, t("Cộng đồng", "Community")],
+    ["schedule", CalendarDays, t("Lịch học", "Schedule")],
+    ["stats", BarChart3, t("Thống kê", "Statistics")],
+  ] as const;
   return (
     <>
       <header className="workspace-header" inert={showCardForm || undefined}>
@@ -47,6 +61,51 @@ export function WorkspaceNav({
           Journey
         </div>
         <div className="workspace-actions">
+          <button
+            className="j-tool"
+            aria-label={t("Tìm trong thư viện", "Search library")}
+            onClick={search}
+          >
+            <Search size={20} />
+          </button>
+          <details
+            className="j-bell"
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget))
+                e.currentTarget.open = false;
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                e.currentTarget.open = false;
+                e.currentTarget.querySelector("summary")?.focus();
+              }
+            }}
+          >
+            <summary
+              aria-label={t("Thông báo", "Notifications")}
+              className="j-tool"
+            >
+              <Bell size={20} />
+              {notifications.length > 0 && <i />}
+            </summary>
+            <div className="j-box">
+              <h2>{t("Thông báo", "Notifications")}</h2>
+              {!notifications.length && (
+                <p>{t("Chưa có thông báo", "No notifications yet")}</p>
+              )}
+              {notifications.map((item) => (
+                <button
+                  key={item.id}
+                  onClick={(e) => {
+                    e.currentTarget.closest("details")?.removeAttribute("open");
+                    item.onOpen();
+                  }}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </details>
           <LanguagePicker />
           <AccountMenu
             name={session.user.name}
@@ -66,92 +125,23 @@ export function WorkspaceNav({
           className="nav-list"
           aria-label={t("Điều hướng chính", "Main navigation")}
         >
-          <button
-            className={`nav-item${view === "home" ? " active" : ""}`}
-            onClick={() => setView("home")}
-          >
-            <Home size={21} />
-            <span className="desktop-nav-label">
-              {t("Tổng quan", "Overview")}
-            </span>
-            <span className="mobile-nav-label" aria-hidden="true">
-              {t("Tổng quan", "Overview")}
-            </span>
-          </button>
-          <button
-            className={`nav-item${["decks", "detail", "study"].includes(view) ? " active" : ""}`}
-            onClick={() => {
-              setView("decks");
-            }}
-          >
-            <Layers3 size={18} />
-            <span className="desktop-nav-label">
-              {t("Bộ thẻ của tôi", "My decks")}
-            </span>
-            <span className="mobile-nav-label" aria-hidden="true">
-              {t("Bộ thẻ", "Decks")}
-            </span>
-          </button>
-          <button
-            className={`nav-item${view === "explore" ? " active" : ""}`}
-            onClick={() => setView("explore")}
-          >
-            <Search size={21} />
-            <span className="desktop-nav-label">
-              {t("Khám phá", "Discover")}
-            </span>
-            <span className="mobile-nav-label" aria-hidden="true">
-              {t("Khám phá", "Discover")}
-            </span>
-          </button>
-          <button
-            className={`nav-item${view === "schedule" ? " active" : ""}`}
-            onClick={() => setView("schedule")}
-          >
-            <CalendarDays size={18} />
-            <span className="desktop-nav-label">
-              {t("Lịch học", "Schedule")}
-            </span>
-            <span className="mobile-nav-label" aria-hidden="true">
-              {t("Lịch", "Schedule")}
-            </span>
-          </button>
-          <button
-            className={`nav-item${view === "stats" ? " active" : ""}`}
-            onClick={() => setView("stats")}
-          >
-            <BarChart3 size={18} />
-            <span className="desktop-nav-label">
-              {t("Thống kê", "Statistics")}
-            </span>
-            <span className="mobile-nav-label" aria-hidden="true">
-              {t("Thống kê", "Statistics")}
-            </span>
-          </button>
-          <button
-            className={`nav-item nav-utility${view === "profile" ? " active" : ""}`}
-            onClick={() => setView("profile")}
-          >
-            <UserRound size={18} />
-            <span className="desktop-nav-label">
-              {t("Hồ sơ và cài đặt", "Profile and settings")}
-            </span>
-            <span className="mobile-nav-label" aria-hidden="true">
-              {t("Hồ sơ", "Profile")}
-            </span>
-          </button>
-          <button
-            className={`nav-item nav-utility${view === "security" ? " active" : ""}`}
-            onClick={() => setView("security")}
-          >
-            <ShieldCheck size={18} />
-            <span className="desktop-nav-label">
-              {t("Bảo mật", "Security")}
-            </span>
-            <span className="mobile-nav-label" aria-hidden="true">
-              {t("Bảo mật", "Security")}
-            </span>
-          </button>
+          {items.map(([key, Icon, label]) => {
+            const current =
+              key === view ||
+              (view === "detail" && key === "decks") ||
+              (view === "study" && key === "learn");
+            return (
+              <button
+                key={key}
+                type="button"
+                aria-current={current ? "page" : undefined}
+                onClick={() => setView(key)}
+              >
+                <Icon size={19} />
+                <span>{label}</span>
+              </button>
+            );
+          })}
         </nav>
         <img
           className="workspace-sidebar-art"

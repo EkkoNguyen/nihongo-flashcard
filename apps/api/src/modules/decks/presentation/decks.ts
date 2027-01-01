@@ -1,6 +1,12 @@
 import { reviewHistory } from "../../review/history.js";
 import { randomUUID } from "node:crypto";
-import { parseDeckInput } from "@nihongo/shared";
+import { parseDeckInput, isStudyMode } from "@nihongo/shared";
+import { z } from "zod";
+import { reviewStore } from "../../review/infrastructure/reviewStore.js";
+import {
+  resumeSession,
+  type SessionEntry,
+} from "../../study/domain/resumeSession.js";
 import type { FastifyInstance } from "fastify";
 import { type Db } from "mongodb";
 import { deckView, type CardDocument, type DeckDocument } from "./deckViews.js";
@@ -47,13 +53,97 @@ export function registerDecksRoutes(
           : `community:${copy.sourceDeckId}`,
       ]),
     );
+    const sessions = await db
+      .collection<{
+        userId: string;
+        deckId: string;
+        status: string;
+        mode: string;
+        entries: SessionEntry[];
+        createdAt: Date;
+      }>("studySessions")
+      .find({ userId: request.userId, status: "active" })
+      .toArray();
+    const active = new Map<
+      string,
+      { mode: string; remaining: number; startedAt: Date }
+    >();
+    if (sessions.length) {
+      const ids = sessions.map((s) => s.deckId);
+      const { states, includeArchives } = reviewStore(db);
+      const [owned, history] = await Promise.all([
+        cards
+          .find(
+            { ownerId: request.userId, deckId: { $in: ids } },
+            { projection: { _id: 1, deckId: 1 } },
+          )
+          .toArray(),
+        states
+          .find({ userId: request.userId, deckId: { $in: ids } })
+          .toArray()
+          .then(includeArchives),
+      ]);
+      for (const session of sessions) {
+        if (!isStudyMode(session.mode)) continue;
+        const { remaining } = resumeSession(
+          session,
+          owned.filter((c) => c.deckId === session.deckId),
+          history.filter(
+            (r) => r.deckId === session.deckId && r.direction === session.mode,
+          ),
+        );
+        if (remaining.length)
+          active.set(session.deckId, {
+            mode: session.mode,
+            remaining: remaining.length,
+            startedAt: session.createdAt,
+          });
+      }
+    }
     return items.map((deck) => ({
       ...deckView(deck),
+      createdAt: deck.createdAt,
+      active: active.get(deck._id),
+      archived: deck.archived === true,
+      keepReviews: deck.keepReviews !== false,
+      pinned: deck.pinned === true,
+      studyTime: deck.studyTime ?? null,
+      studyDays: deck.studyDays ?? [],
       copiedFrom: sources.get(deck._id),
       cardTypes: byDeck.get(deck._id)?.cardTypes ?? [],
       cardCount: byDeck.get(deck._id)?.cardCount ?? 0,
     }));
   });
+  const preferences = z.union([
+    z.object({ archived: z.boolean(), keepReviews: z.boolean() }).strict(),
+    z.object({ pinned: z.boolean() }).strict(),
+    z
+      .object({
+        studyTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+        studyDays: z
+          .array(z.number().int().min(0).max(6))
+          .min(1)
+          .max(7)
+          .refine((days) => new Set(days).size === days.length),
+      })
+      .strict(),
+    z.object({ studyTime: z.null(), studyDays: z.tuple([]) }).strict(),
+  ]);
+  routes.patch<{ Params: { deckId: string } }>(
+    "/api/decks/:deckId/preferences",
+    async (request, reply) => {
+      const input = preferences.safeParse(request.body);
+      if (!input.success)
+        return reply.code(400).send({ error: "INVALID_PREFERENCES" });
+      const result = await decks.updateOne(
+        { _id: request.params.deckId, ownerId: request.userId },
+        { $set: input.data },
+      );
+      if (!result.matchedCount)
+        return reply.code(404).send({ error: "NOT_FOUND" });
+      return input.data;
+    },
+  );
   routes.post("/api/decks", async (request, reply) => {
     const input = parseDeckInput(request.body);
     if (!input) return reply.status(400).send({ error: "INVALID_DECK" });

@@ -50,15 +50,21 @@ test("resume the same session on another device without replaying reviewed cards
       await expect(a.getByRole("dialog")).toBeHidden();
     }
     await a
-      .getByRole("navigation", { name: "Điều hướng chính" })
-      .getByRole("button", { name: "Bộ thẻ của tôi" })
+      .getByRole("navigation")
+      .getByRole("button", { name: "Học tập", exact: true })
       .click();
-    await a.getByLabel("Nhớ nghĩa", { exact: true }).check();
-    await a.getByLabel("Nhớ nghĩa", { exact: true }).evaluate((input) => {
-      input.scrollIntoView({ block: "center" });
-    });
+    await expect(
+      a
+        .getByRole("article")
+        .filter({ hasText: "Ôn hai thiết bị" })
+        .getByRole("button"),
+    ).toHaveCount(4);
     await captureUi(a, testInfo, "owned-deck-modes");
-    await a.getByRole("button", { name: "Học ngay", exact: true }).click();
+    await a.getByRole("button", { name: "Từ mới", exact: true }).click();
+    await a
+      .getByRole("dialog")
+      .getByRole("button", { name: "Bắt đầu" })
+      .click();
     await expect(a.getByText("水", { exact: true })).toBeVisible();
     await a.getByRole("button", { name: "Thoát", exact: true }).click();
     await b.goto("/");
@@ -69,8 +75,12 @@ test("resume the same session on another device without replaying reviewed cards
     await b.getByLabel("Email").fill(email);
     await b.getByLabel("Mật khẩu", { exact: true }).fill("test-password-123");
     await b.getByRole("button", { name: "Đăng nhập", exact: true }).click();
-    await b.getByLabel("Nhớ từ", { exact: true }).check();
-    await b.getByRole("button", { name: "Học ngay", exact: true }).click();
+    await b
+      .getByRole("navigation")
+      .getByRole("button", { name: "Thư viện", exact: true })
+      .click();
+    await b.getByRole("button", { name: "Mở bộ thẻ" }).click();
+    await b.getByRole("button", { name: "Ôn tập" }).click();
     const resume = b.getByRole("button", { name: "Tiếp tục phiên học" });
     await expect(resume).toBeEnabled();
     await resume.evaluate((button) =>
@@ -86,6 +96,11 @@ test("resume the same session on another device without replaying reviewed cards
     await b.getByRole("button", { name: "Tiếp tục phiên học" }).click();
     await expect(b.getByText("水", { exact: true })).toBeVisible();
     await b.getByRole("button", { name: "Hiện đáp án" }).click();
+    await expect(
+      b.getByRole("button", { name: "Thoát", exact: true }),
+    ).toBeVisible();
+    await expect(b.getByRole("navigation")).toBeHidden();
+    await captureUi(b, testInfo, "official-answer");
     await b.getByRole("button", { name: "Tốt", exact: true }).click();
     await expect(b.getByText("猫", { exact: true })).toBeVisible();
     await b.getByRole("button", { name: "Chọn chế độ khác" }).click();
@@ -113,6 +128,11 @@ test("resume the same session on another device without replaying reviewed cards
     });
     const resumeOnFirst = a.getByRole("button", { name: "Tiếp tục phiên học" });
     try {
+      await a
+        .getByRole("navigation")
+        .getByRole("button", { name: "Thư viện", exact: true })
+        .click();
+      await a.getByRole("button", { name: "Mở bộ thẻ" }).click();
       await a.getByRole("button", { name: "Ôn tập" }).click();
       await waiting;
       await expect(resumeOnFirst).toBeDisabled();

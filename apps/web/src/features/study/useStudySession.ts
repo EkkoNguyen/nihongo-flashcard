@@ -1,3 +1,4 @@
+import { afterReview, type Repeat } from "./reinforcement.js";
 import { useEffect, useRef, useState } from "react";
 import type { BaseDeck } from "@nihongo/shared";
 import { useLocale } from "../../locale.js";
@@ -32,6 +33,7 @@ export type StudyProps = {
   onLoadQueue?: (mode: Mode, extra?: boolean) => Promise<string[]>;
   resumeKey?: string;
   initialMode?: Mode;
+  autoResume?: boolean;
   remoteSession?: {
     load: () => Promise<RemoteStudySession | null>;
     start: (mode: Mode, cards: string[]) => Promise<RemoteStudySession>;
@@ -53,6 +55,7 @@ export function useStudySession({
   resumeKey,
   remoteSession,
   initialMode,
+  autoResume,
 }: StudyProps) {
   const { t } = useLocale();
   const guest = useGuestProgress(deck.id, guestProgress);
@@ -154,7 +157,14 @@ export function useStudySession({
         : mode === "listening"
           ? listeningCards
           : deck.cards;
-  const card = studyCards[index];
+  const [practice, setPractice] = useState<Repeat<BaseDeck["cards"][number]>[]>(
+    [],
+  );
+  const current = studyCards[index];
+  const repeat = practice
+    .filter((item) => !current || !item.wait)
+    .map((item) => item.card);
+  const card = repeat.length ? undefined : current;
   useEffect(() => {
     elapsed.current = 0;
     started.current =
@@ -306,6 +316,9 @@ export function useStudySession({
           return;
         }
       }
+      setPractice((items) =>
+        afterReview(items, card, rating, studyCards.length - index - 1),
+      );
       void next();
     } catch {
       setError(
@@ -409,6 +422,10 @@ export function useStudySession({
       return;
     initialModeHandled.current = true;
     if (savedSession) {
+      if (autoResume) {
+        void resumeSession();
+        return;
+      }
       setSessionNotice(
         t(
           "Bạn có phiên chưa hoàn tất. Hãy tiếp tục phiên hoặc xác nhận bắt đầu chế độ mới.",
@@ -426,7 +443,7 @@ export function useStudySession({
       );
       return;
     }
-    void startMode(initialMode);
+    if (!autoResume) void startMode(initialMode);
   }, [initialMode, loadingSession, sessionLoadError, savedSession]);
 
   const resumeSession = async () => {
@@ -518,6 +535,7 @@ export function useStudySession({
   const changeMode = (confirmed = false) => {
     setReplacementConfirmed(guestProgress && confirmed);
     audio.stop();
+    setPractice([]);
     setMode(null);
     setIndex(0);
     setReveal(false);
@@ -573,6 +591,11 @@ export function useStudySession({
     unavailable,
     mode,
     card,
+    repeat,
+    finishPractice: () =>
+      setPractice((items) =>
+        current ? items.filter((item) => item.wait > 0) : [],
+      ),
     finish,
     studyCards,
     finishedRemotely,

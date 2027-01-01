@@ -17,6 +17,31 @@ export default tseslint.config(
     ],
   },
   js.configs.recommended,
+  {
+    files: [
+      "apps/*/src/**/*.{ts,tsx}",
+      "packages/shared/src/**/*.ts",
+      "e2e/**/*.ts",
+      "playwright.config.ts",
+    ],
+    languageOptions: {
+      parserOptions: {
+        project: [
+          "./apps/web/tsconfig.json",
+          "./apps/api/tsconfig.json",
+          "./packages/shared/tsconfig.json",
+          "./tsconfig.json",
+        ],
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+    rules: {
+      "@typescript-eslint/no-floating-promises": "error",
+      "@typescript-eslint/await-thenable": "error",
+      "no-debugger": "error",
+      eqeqeq: ["error", "always", { null: "ignore" }],
+    },
+  },
   ...tseslint.configs.recommended,
   {
     files: ["**/*.{js,mjs,cjs}"],

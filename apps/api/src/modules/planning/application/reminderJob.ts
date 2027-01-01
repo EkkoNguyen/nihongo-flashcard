@@ -82,7 +82,22 @@ export async function runReminderJob(
     const disabled = (setting.deckPreferences ?? [])
       .filter((entry) => !entry.enabled)
       .map((entry) => entry.deckId);
-    const due = await reviewHistory(db).countDue(setting._id, now, disabled);
+    const archived = await db
+      .collection<{
+        _id: string;
+        ownerId: string;
+        archived: boolean;
+        keepReviews: boolean;
+      }>("decks")
+      .find(
+        { ownerId: setting._id, archived: true, keepReviews: false },
+        { projection: { _id: 1 } },
+      )
+      .toArray();
+    const due = await reviewHistory(db).countDue(setting._id, now, [
+      ...disabled,
+      ...archived.map((item) => item._id),
+    ]);
     if (!due) continue;
     const id = createHash("sha256")
       .update(JSON.stringify([setting._id, date]))

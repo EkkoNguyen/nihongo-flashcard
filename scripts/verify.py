@@ -298,9 +298,53 @@ def run_browser(run, ui_only):
     return audit_ui(run, manifest)
 
 
+def browser_failures(run):
+    """Keep diagnostic output limited to test coordinates and local evidence."""
+    try:
+        suites = json.loads((run / "playwright.json").read_text("utf-8"))["suites"]
+        failures = []
+        while suites:
+            suite = suites.pop()
+            suites.extend(suite.get("suites", []))
+            for spec in suite.get("specs", []):
+                name = spec["file"].replace("\\", "/").removeprefix("e2e/")
+                line = spec["line"]
+                if not re.fullmatch(r"(?:[\w-]+/)*[\w.-]+\.spec\.ts", name) or type(line) is not int or line < 1:
+                    continue
+                for test in spec.get("tests", []):
+                    project = test.get("projectName")
+                    if project not in ("desktop", "mobile") or test.get("status") != "unexpected":
+                        continue
+                    files = []
+                    for result in test.get("results", []):
+                        for item in result.get("attachments", []):
+                            if item.get("name") not in ("trace", "screenshot") or not item.get("path"):
+                                continue
+                            path = Path(item["path"]).resolve()
+                            if (path.is_relative_to((run / "browser").resolve()) and path.is_file()
+                                    and path.suffix in (".png", ".zip")):
+                                files.append(path.relative_to(run.resolve()).as_posix())
+                    failures.append({
+                        "reproduce": f"pnpm exec playwright test e2e/{name}:{line} --project={project} --workers=1 --trace on",
+                        "files": files,
+                    })
+        return failures
+    except (ValueError, KeyError, OSError, AttributeError, TypeError):
+        return []
+
+
 def write_report(run, report):
     (run / "report.json").write_text(json.dumps(report, indent=2), "utf-8")
     rows = []
+    for step in report["checks"]:
+        detail = html.escape(f'{step["name"]} / {step["status"]} / {step.get("seconds", "-")} s')
+        if step.get("reproduce"):
+            detail += '<br><code>' + html.escape(step["reproduce"]) + '</code>'
+        rows.append(f'<li>{detail}</li>')
+    for failure in report.get("failures", []):
+        links = " ".join(f'<a href="{html.escape(path)}">{html.escape(Path(path).name)}</a>'
+                         for path in failure["files"])
+        rows.append(f'<li><code>{html.escape(failure["reproduce"])}</code> {links}</li>')
     for entry in report["evidence"]:
         image = html.escape(entry["image"], quote=True)
         caption = html.escape(f'{entry["project"]} / {entry["state"]}')
@@ -374,6 +418,17 @@ def verify(profile, base, head, require_hooks):
             except (VerificationError, subprocess.SubprocessError, OSError, ValueError, KeyError) as error:
                 step["status"] = "failed"
                 step["error"] = str(error)
+                step["reproduce"] = {
+                    "typecheck": "pnpm typecheck", "lint": "pnpm lint", "format": "pnpm format:check",
+                    "build": "pnpm build", "boundaries": "node scripts/check-boundaries.mjs",
+                    "browser": "pnpm test:e2e", "cloudflare-guest": "pnpm cf:test",
+                    "cloudflare-connected": "pnpm cf:connected:build",
+                }.get(name, f"python scripts/verify.py {profile}")
+                print(f"Reproduce ({name}): {step['reproduce']}", flush=True)
+                if name == "browser":
+                    report["failures"] = browser_failures(run)
+                    for failure in report["failures"]:
+                        print(f"Reproduce: {failure['reproduce']}", flush=True)
                 raise
             finally:
                 step["seconds"] = round(time.monotonic() - start, 2)
@@ -422,6 +477,7 @@ def main():
     if args.command == "pre-commit":
         audit_git()
         pnpm("exec", "lint-staged")
+        pnpm("typecheck")
         audit_git()
     elif args.command == "commit-msg":
         if not args.message:

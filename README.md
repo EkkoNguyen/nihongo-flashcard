@@ -41,6 +41,12 @@ Review ratings and FSRS scheduling are stored per user, card and practice mode. 
 
 Run `pnpm db:setup` to apply collection validators and indexes. Run `pnpm db:verify` to check setup idempotency, required collections/indexes, and validator enforcement against a database named with `_dev` or `_test`. Use `pnpm db:seed` only with a development database whose name ends in `_dev`; the script refuses other database names and production mode. Stop the local database with `pnpm db:stop`.
 
+## Signed-in study
+
+The signed-in start page combines the active session and weekly timetable with daily goals. A deck can have one weekly study time and multiple weekdays in the account time zone. Archiving preserves the cards and history. The owner can retain due reviews or pause the deck and restore it later.
+
+New cards and scheduled reviews have separate queues. Free practice and quizzes leave the saved session and review history untouched. After an official rating of Again or Hard, the current browser session can repeat that card for reinforcement. These extra answers never submit another review. Leaving or reloading clears pending reinforcement. The official session can resume across devices.
+
 ## Verification
 
 Install Python 3.12 or newer and Chromium (`pnpm exec playwright install chromium`), then start local MongoDB.
@@ -65,6 +71,14 @@ Set `EMAIL_PROVIDER=brevo`, `BREVO_FROM` and `BREVO_API_KEY` on Render for trans
 
 Run `pnpm verify:local` and `pnpm cf:connected:check`. Release the verified API revision first, check `/ready`, then run `pnpm cf:deploy` with the Worker secret configured. Confirm anonymous sessions and private route protection on the Worker URL. Use `pnpm cf:guest:deploy` only for an intentional guest-only rollback. Both modes publish to the same hostname.
 
+## Diagnosing failures
+
+Run `pnpm typecheck` to check the shared contracts, API, React client and Playwright sources. Run `pnpm lint` for type-aware promise checks and module rules. Warnings fail the check. Use `pnpm verify:quick` before running the complete local gate.
+
+Each verification run prints the path to its own `index.html`. Start with the first failed step, check the commit and durations in `report.json`, and run its reproduction command from the repository root. A Playwright failure includes its project, test file, line and available trace and screenshot. For example, run `pnpm exec playwright test e2e/journey.spec.ts --project=mobile --workers=1 --trace on`. Inspect the resulting trace locally with `pnpm exec playwright show-trace <path-to-trace.zip>`. Keep traces private as they can contain browser state.
+
+For a server failure, copy the support reference from the UI or the `x-request-id` response header. Search API logs for that request ID. Record the route template, status, time, browser, viewport and exact steps with test data. Omit emails, cookies, activation links and request bodies. Add a failing regression test before fixing the defect and rerun the full gate.
+
 ## Git hooks
 
-pnpm install enables Husky. Before each commit, Prettier formats staged files and ESLint checks staged JavaScript and TypeScript. Before a push, the local verification gate runs static checks, MongoDB-backed tests, build, formatting and Playwright; it needs local MongoDB and Chromium. Use Conventional Commits, for example `feat(web): add deck editor`.
+pnpm install enables Husky. Before each commit, Prettier formats staged files and ESLint checks staged JavaScript and TypeScript. The hook also runs the project type check. Before a push, the local verification gate runs static checks, MongoDB-backed tests, build, formatting and Playwright; it needs local MongoDB and Chromium. Use Conventional Commits, for example `feat(web): add deck editor`.

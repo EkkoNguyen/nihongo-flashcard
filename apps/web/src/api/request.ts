@@ -76,9 +76,14 @@ export async function request<T>(
         "Too many requests. Please try again later.",
       ],
     };
+    const requestId = response.headers.get("x-request-id");
+    const reference =
+      response.status >= 500 && requestId && /^[a-f0-9-]{36}$/i.test(requestId)
+        ? ` (${en ? "Reference" : "Mã hỗ trợ"} ${requestId})`
+        : "";
     throw Object.assign(
       new Error(
-        activationError && Object.hasOwn(messages, activationError)
+        (activationError && Object.hasOwn(messages, activationError)
           ? messages[activationError][en ? 1 : 0]
           : authError?.code === "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL"
             ? en
@@ -94,10 +99,12 @@ export async function request<T>(
                   : "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại."
               : en
                 ? "Could not complete the action. Please try again."
-                : "Không thể hoàn thành thao tác. Vui lòng thử lại.",
+                : "Không thể hoàn thành thao tác. Vui lòng thử lại.") +
+          reference,
       ),
       {
         status: response.status,
+        requestId,
         code: activationError,
         retryAt: authError?.retryAt,
       },

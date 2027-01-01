@@ -27,7 +27,7 @@ test("preview mapped CSV rows and import valid cards", async ({
   await page.getByRole("button", { name: "Tạo bộ thẻ" }).first().click();
   await page.getByLabel("Tên bộ thẻ").fill("Nhập thử");
   await page.getByRole("button", { name: "Lưu bộ thẻ" }).click();
-  await page.getByRole("button", { name: "Nhập file" }).click();
+  await page.getByRole("button", { name: "Nhập CSV" }).click();
   await page.getByLabel("Chọn tệp CSV").setInputFiles({
     name: "mau.csv",
     mimeType: "text/csv",

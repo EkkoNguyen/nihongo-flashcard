@@ -92,7 +92,7 @@ test("publish, study as guest and save an independent community copy", async ({
     page.getByRole("heading", { name: title }).first(),
   ).toBeVisible();
   await expect(page.getByText("猫", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Khám phá", exact: true }).click();
+  await page.getByRole("button", { name: "Cộng đồng", exact: true }).click();
   await page.getByLabel("Tìm bộ thẻ").fill(title);
   const shared = page
     .locator("section")
@@ -125,7 +125,7 @@ test("publish, study as guest and save an independent community copy", async ({
     "1",
   );
   await page.reload();
-  await page.getByRole("button", { name: "Khám phá", exact: true }).click();
+  await page.getByRole("button", { name: "Cộng đồng", exact: true }).click();
   const saved = page.getByRole("button", { name: `Xem bộ thẻ ${title}` });
   await expect(saved).toContainText("Đã lưu");
   await expect(

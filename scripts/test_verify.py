@@ -5,7 +5,7 @@ import tempfile
 import unittest
 import zlib
 
-from verify import SECRET, VerificationError, allowed_source, audit_ui, verify_png
+from verify import browser_failures, SECRET, VerificationError, allowed_source, audit_ui, verify_png
 
 
 def png():
@@ -34,6 +34,26 @@ class EvidenceTests(unittest.TestCase):
             "projects": ["desktop", "mobile"],
             "specs": {"e2e/example.spec.ts": ["login"]},
         }
+
+    def test_reproduction_uses_only_safe_coordinates_and_local_evidence(self):
+        trace = self.browser / "trace.zip"
+        trace.touch()
+        test = {"projectName": "mobile", "status": "unexpected",
+                "results": [{"error": "private", "attachments": [
+                    {"name": "trace", "path": str(trace)},
+                    {"name": "screenshot", "path": str(self.run / "external.png")},
+                ]}]}
+        spec = {"file": "journey.spec.ts", "line": 42, "tests": [test]}
+        report = self.run / "playwright.json"
+        report.write_text(json.dumps({"suites": [{"suites": [{"specs": [
+            spec, {**spec, "file": "../invalid.spec.ts"}, {**spec, "file": "x;echo.spec.ts"},
+        ]}]}]}), "utf-8")
+        self.assertEqual(browser_failures(self.run), [{
+            "reproduce": "pnpm exec playwright test e2e/journey.spec.ts:42 --project=mobile --workers=1 --trace on",
+            "files": ["browser/trace.zip"],
+        }])
+        report.write_text("incomplete", "utf-8")
+        self.assertEqual(browser_failures(self.run), [])
 
     def attachment(self, project, location=None):
         location = location or self.browser / f"{project}.png"
